@@ -199,6 +199,7 @@ jobs:
           grep -F "Repair service: dealership proximity check, stationary-only repair and full condition restore" runtime-check.log
           grep -F "Fuel simulation: 55L tank, throttle and speed-based consumption, engine cutoff when empty" runtime-check.log
           grep -F "Fuel station service: nearby stationary refuelling with 55L tank restoration" runtime-check.log
+          grep -F "Vehicle customization applied: metallic body paint and matching rim finish" runtime-check.log
           grep -F "Mission and economy system: rotating delivery destinations, cash rewards, paid repairs and fuel" runtime-check.log
           grep -E "Career save system: (new profile created|profile restored)" runtime-check.log
 
