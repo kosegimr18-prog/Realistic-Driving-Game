@@ -82,6 +82,7 @@ func _build_environment() -> void:
 	for z in range(-245, 250, 10):
 		_make_box(Vector3(0, 0.045, z), Vector3(0.16, 0.025, 4.0), Color(0.95, 0.88, 0.55), false)
 	_build_street_props()
+	_build_city_details()
 	for i in range(52):
 		var z := -245.0 + float(i) * 9.5
 		for side in [-1, 1]:
@@ -90,6 +91,39 @@ func _build_environment() -> void:
 			var building_color := Color(0.34 + float(i % 4) * 0.07, 0.36, 0.4 + float(i % 3) * 0.06)
 			_make_box(Vector3(side * (12.0 + width * 0.5), height * 0.5, z), Vector3(width, height, 6.5), building_color, true)
 
+
+func _build_city_details() -> void:
+	# Raised sidewalks and curbs frame the main boulevard.
+	for side in [-1, 1]:
+		_make_box(Vector3(float(side) * 7.35, 0.12, 0), Vector3(1.45, 0.24, 500), Color(0.34, 0.35, 0.36), true)
+		_make_box(Vector3(float(side) * 6.55, 0.11, 0), Vector3(0.18, 0.22, 500), Color(0.62, 0.63, 0.61), true)
+		# Short sidewalk joints add scale and rhythm without heavy geometry.
+		for z in range(-245, 250, 5):
+			_make_box(Vector3(float(side) * 7.35, 0.245, float(z)), Vector3(1.38, 0.018, 0.045), Color(0.24, 0.25, 0.26), false)
+
+	# Zebra crossings at regular intervals make the boulevard read as a city street.
+	for crossing_z in [-190, -110, -30, 50, 130, 210]:
+		for stripe in range(12):
+			var stripe_x := -5.35 + float(stripe) * 0.97
+			_make_box(Vector3(stripe_x, 0.075, float(crossing_z)), Vector3(0.56, 0.025, 3.8), Color(0.84, 0.85, 0.82), false)
+		# Stop line before each crossing.
+		_make_box(Vector3(0, 0.078, float(crossing_z) - 3.0), Vector3(11.2, 0.025, 0.16), Color(0.92, 0.88, 0.7), false)
+
+	# Lit facade windows on the road-facing sides of the blockout buildings.
+	for i in range(52):
+		var z := -245.0 + float(i) * 9.5
+		var height := 5.0 + float((i * 7 + 3) % 8)
+		for side in [-1, 1]:
+			var window_mat := Color(0.24, 0.39, 0.48) if i % 4 != 0 else Color(0.78, 0.66, 0.39)
+			for floor_index in range(1, 5):
+				var window_y := 1.25 + float(floor_index) * 2.0
+				if window_y < height - 0.35:
+					for bay in [-1, 0, 1]:
+						var window_z := z + float(bay) * 1.75
+						_make_box(Vector3(float(side) * 12.07, window_y, window_z), Vector3(0.045, 0.92, 1.12), window_mat, false)
+			# Ground-floor shopfronts and darker door recesses.
+			_make_box(Vector3(float(side) * 12.075, 1.05, z), Vector3(0.05, 1.75, 2.7), Color(0.055, 0.085, 0.095), false)
+			_make_box(Vector3(float(side) * 12.04, 2.02, z), Vector3(0.07, 0.12, 2.85), Color(0.76, 0.56, 0.24), false)
 
 func _build_traffic() -> void:
 	var paint_colors: Array[Color] = [
