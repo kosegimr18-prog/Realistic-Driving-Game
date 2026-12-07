@@ -34,6 +34,7 @@ var imported_front_wheels: Array[MeshInstance3D] = []
 var imported_wheel_spin_pivots: Array[Node3D] = []
 var imported_wheel_lateral_offsets: Array[float] = []
 var imported_front_steer_pivots: Array[Node3D] = []
+var imported_front_steer_offsets: Array[float] = []
 var imported_steering_pivot: Node3D
 var suspension_mounts: Array[Node3D] = []
 var suspension_rays: Array[RayCast3D] = []
@@ -50,6 +51,7 @@ func _ready() -> void:
 	print("Independent suspension: four raycast wheels, spring-damper travel and braking/cornering load transfer")
 	print("Vehicle suspension dynamics: terrain contact, spring-damper travel and acceleration load transfer")
 	print("Wheel kinematics: per-wheel rotational speed includes cornering yaw velocity")
+	print("Steering geometry: Ackermann inner and outer front wheel angles")
 
 func _exit_tree() -> void:
 	if is_instance_valid(engine_audio):
@@ -65,6 +67,7 @@ func _exit_tree() -> void:
 	imported_wheel_spin_pivots.clear()
 	imported_wheel_lateral_offsets.clear()
 	imported_front_steer_pivots.clear()
+	imported_front_steer_offsets.clear()
 	imported_steering_pivot = null
 	wheel_nodes.clear()
 	front_wheels.clear()	
@@ -195,8 +198,18 @@ func _physics_process(delta: float) -> void:
 		# During a turn, the outer wheel travels farther than the inner wheel.
 		var individual_wheel_speed := -actual_local_velocity.z + yaw_rate * lateral_offset
 		imported_wheel_spin_pivots[wheel_index].rotate_object_local(Vector3(0.0, 0.0, 1.0), individual_wheel_speed * delta / 0.405)
-	for steer_pivot in imported_front_steer_pivots:
-		steer_pivot.rotation.y = wheel_steering_angle
+	const STEERING_WHEELBASE := 2.65
+	const FRONT_TRACK := 1.55
+	for steer_index in range(imported_front_steer_pivots.size()):
+		var steer_pivot := imported_front_steer_pivots[steer_index]
+		var lateral_offset: float = imported_front_steer_offsets[steer_index] if steer_index < imported_front_steer_offsets.size() else 0.0
+		var ackermann_angle := wheel_steering_angle
+		if absf(wheel_steering_angle) > 0.001:
+			var turn_radius := STEERING_WHEELBASE / tan(absf(wheel_steering_angle))
+			var inside_wheel := wheel_steering_angle * lateral_offset < 0.0
+			var wheel_radius := maxf(0.55, turn_radius - FRONT_TRACK * 0.5 if inside_wheel else turn_radius + FRONT_TRACK * 0.5)
+			ackermann_angle = signf(wheel_steering_angle) * atan(STEERING_WHEELBASE / wheel_radius)
+		steer_pivot.rotation.y = ackermann_angle
 	if is_instance_valid(imported_steering_pivot):
 		imported_steering_pivot.rotation.z = visual_steer * 1.9
 
@@ -388,6 +401,7 @@ func _build_imported_wheel_rigs(root: Node3D) -> void:
 		suspension_rays.append(suspension_ray)
 		if axle_name.begins_with("Front"):
 			imported_front_steer_pivots.append(steer_pivot)
+			imported_front_steer_offsets.append(root.to_local(tire.global_position).x)
 	print("Independent suspension raycasts: ", suspension_rays.size(), " | spring-damper wheel mounts: ", suspension_mounts.size())
 
 func _update_suspension(delta: float) -> void:
