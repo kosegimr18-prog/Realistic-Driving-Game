@@ -383,9 +383,20 @@ func _make_touch_button(layer: CanvasLayer, caption: String, offset: Vector2, si
 	button.modulate = Color(1, 1, 1, 0.96)
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
-	button.button_down.connect(func(): car.call("set_control", action, true))
-	button.button_up.connect(func(): car.call("set_control", action, false))
 	layer.add_child(button)
+	# TouchScreenButton handles independent simultaneous fingers (gas + steering).
+	var viewport_size := get_viewport().get_visible_rect().size
+	var top_left := Vector2(offset.x, viewport_size.y + offset.y) if offset.x >= 0.0 else Vector2(viewport_size.x + offset.x, viewport_size.y + offset.y)
+	var touch_zone := TouchScreenButton.new()
+	touch_zone.action = action
+	var touch_shape := RectangleShape2D.new()
+	touch_shape.size = size
+	touch_zone.shape = touch_shape
+	touch_zone.position = top_left + size * 0.5
+	touch_zone.passby_press = true
+	touch_zone.visibility_mode = TouchScreenButton.VISIBILITY_ALWAYS
+	touch_zone.shape_visible = false
+	layer.add_child(touch_zone)
 
 func _toggle_camera() -> void:
 	camera_mode = (camera_mode + 1) % 3
