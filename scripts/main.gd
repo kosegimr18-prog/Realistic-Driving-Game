@@ -415,7 +415,7 @@ func _build_street_furniture() -> void:
 	var bin_transforms: Array[Transform3D] = []
 	for z in [-180.0, -100.0, -20.0, 60.0, 140.0, 220.0]:
 		for side in [-1.0, 1.0]:
-			var x := side * 9.15
+			var x: float = side * 9.15
 			seat_transforms.append(Transform3D(Basis(), Vector3(x, 0.72, z)))
 			for leg_side in [-1.0, 1.0]:
 				leg_transforms.append(Transform3D(Basis(), Vector3(x + leg_side * 0.58, 0.34, z)))
