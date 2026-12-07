@@ -88,6 +88,7 @@ func _ready() -> void:
 	_build_environment()
 	_build_weather_system()
 	_apply_weather_mode()
+	_validate_weather_grip_blending()
 	_apply_graphics_quality()
 	print("Weather system: selectable sunny, cloudy, rain, fog and storm presets")
 	print("Graphics settings: four runtime quality presets with shadow, fog and particle scaling")
@@ -126,8 +127,9 @@ func _process(delta: float) -> void:
 		if is_instance_valid(rain_particles):
 			rain_particles.global_position = car.global_position + Vector3(0.0, 11.0, 0.0)
 		if car.get("grip") != null:
-			car.set("grip", 8.5 if not weather_is_raining else 5.9 if weather_mode == 4 else 6.2)
-			car.set("handbrake_grip", 1.8 if not weather_is_raining else 1.25 if weather_mode == 4 else 1.35)
+			var weather_grip_targets := _get_weather_grip_targets(weather_mode)
+			car.set("grip", _blend_weather_grip(float(car.get("grip")), weather_grip_targets.x, delta))
+			car.set("handbrake_grip", _blend_weather_grip(float(car.get("handbrake_grip")), weather_grip_targets.y, delta))
 		if camera_mode == 1:
 			# Driver eye point sits behind the steering wheel and above the dashboard.
 			var cockpit_eye := car.global_transform * Vector3(0.34, 1.58, 0.48)
@@ -275,6 +277,32 @@ func _build_weather_system() -> void:
 	rain_particles.draw_pass_1 = rain_mesh
 	add_child(rain_particles)
 	print("Weather system: GPU rain particles and wet-road grip response")
+
+
+func _get_weather_grip_targets(mode: int) -> Vector2:
+	match mode:
+		2:
+			return Vector2(6.2, 1.35)
+		4:
+			return Vector2(5.9, 1.25)
+		_:
+			return Vector2(8.5, 1.8)
+
+func _blend_weather_grip(current: float, target: float, delta: float) -> float:
+	return lerpf(current, target, 1.0 - exp(-4.0 * maxf(delta, 0.0)))
+
+func _validate_weather_grip_blending() -> void:
+	var rain_targets := _get_weather_grip_targets(2)
+	var storm_targets := _get_weather_grip_targets(4)
+	var rain_step := _blend_weather_grip(8.5, rain_targets.x, 0.1)
+	var rain_second_step := _blend_weather_grip(rain_step, rain_targets.x, 0.1)
+	var dry_recovery_step := _blend_weather_grip(storm_targets.x, 8.5, 0.1)
+	var presets_valid := rain_targets.x < 8.5 and storm_targets.x < rain_targets.x and rain_targets.y < 1.8 and storm_targets.y < rain_targets.y
+	var transitions_valid := rain_step < 8.5 and rain_step > rain_targets.x and rain_second_step < rain_step and dry_recovery_step > storm_targets.x and dry_recovery_step < 8.5
+	if not presets_valid or not transitions_valid:
+		push_error("Weather grip transition test failed: wet/dry tyre grip targets or smoothing are not progressive")
+	else:
+		print("Weather grip transition test passed: rain/storm grip changes smoothly and recovers progressively in dry weather")
 
 func _update_weather(delta: float) -> void:
 	weather_clock += delta
