@@ -146,6 +146,53 @@ func _build_vehicle() -> void:
 		lamp.material_override = glow
 		visual_root.add_child(lamp)
 
+	_build_cockpit()
+
+func _build_cockpit() -> void:
+	# Dark cabin surfaces and restrained emissive details make the interior camera useful.
+	_add_cockpit_box(Vector3(1.48, 0.22, 0.48), Vector3(0, 1.17, -0.78), Color(0.035, 0.042, 0.052), 0.15)
+	_add_cockpit_box(Vector3(0.58, 0.12, 0.28), Vector3(-0.43, 1.27, -0.77), Color(0.012, 0.018, 0.024), 0.08)
+	_add_cockpit_box(Vector3(0.38, 0.035, 0.19), Vector3(-0.43, 1.345, -0.78), Color(0.025, 0.16, 0.2), 0.2, true)
+	_add_cockpit_box(Vector3(0.42, 0.18, 0.36), Vector3(0.43, 1.06, -0.48), Color(0.045, 0.05, 0.058), 0.12)
+	_add_cockpit_box(Vector3(0.48, 0.16, 0.5), Vector3(-0.48, 0.82, 0.55), Color(0.055, 0.045, 0.04), 0.05)
+	_add_cockpit_box(Vector3(0.48, 0.62, 0.2), Vector3(-0.48, 1.12, 0.78), Color(0.045, 0.038, 0.034), 0.04)
+	_add_cockpit_box(Vector3(0.48, 0.16, 0.5), Vector3(0.48, 0.82, 0.55), Color(0.055, 0.045, 0.04), 0.05)
+	_add_cockpit_box(Vector3(0.48, 0.62, 0.2), Vector3(0.48, 1.12, 0.78), Color(0.045, 0.038, 0.034), 0.04)
+
+	var steering_wheel := MeshInstance3D.new()
+	var wheel_ring := TorusMesh.new()
+	wheel_ring.inner_radius = 0.28
+	wheel_ring.outer_radius = 0.34
+	steering_wheel.mesh = wheel_ring
+	steering_wheel.position = Vector3(-0.48, 1.2, -0.43)
+	steering_wheel.rotation.x = PI / 2.0
+	var leather := StandardMaterial3D.new()
+	leather.albedo_color = Color(0.018, 0.02, 0.023)
+	leather.roughness = 0.48
+	steering_wheel.material_override = leather
+	visual_root.add_child(steering_wheel)
+	_add_cockpit_box(Vector3(0.13, 0.13, 0.12), Vector3(-0.48, 1.2, -0.43), Color(0.12, 0.13, 0.14), 0.7)
+
+	_add_cockpit_box(Vector3(0.12, 0.24, 0.12), Vector3(0.18, 0.92, -0.38), Color(0.07, 0.075, 0.08), 0.55)
+	_add_cockpit_box(Vector3(0.22, 0.07, 0.2), Vector3(0.18, 1.04, -0.38), Color(0.16, 0.17, 0.18), 0.72)
+
+func _add_cockpit_box(size: Vector3, pos: Vector3, color: Color, metallic_value: float, emissive: bool = false) -> void:
+	var part := MeshInstance3D.new()
+	var part_mesh := BoxMesh.new()
+	part_mesh.size = size
+	part.mesh = part_mesh
+	part.position = pos
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.metallic = metallic_value
+	material.roughness = 0.38
+	if emissive:
+		material.emission_enabled = true
+		material.emission = color
+		material.emission_energy_multiplier = 0.8
+	part.material_override = material
+	visual_root.add_child(part)
+
 func set_control(action: String, pressed: bool) -> void:
 	match action:
 		"accelerate": gas_pressed = pressed
