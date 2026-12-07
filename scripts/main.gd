@@ -16,7 +16,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if is_instance_valid(car) and is_instance_valid(camera):
 		var target := car.global_position + car.global_transform.basis * camera_offset
-		var follow_speed := 4.0 + min(abs(float(car.get("speed"))) * 0.035, 1.5)
+		var follow_speed: float = 4.0 + minf(abs(float(car.get("speed"))) * 0.035, 1.5)
 		camera.global_position = camera.global_position.lerp(target, 1.0 - exp(-follow_speed * delta))
 		if is_instance_valid(speed_label):
 			var kmh := int(abs(float(car.get("speed"))) * 3.6)
