@@ -47,6 +47,7 @@ func _ready() -> void:
 	_build_vehicle()
 	print("Vehicle handling model: two-axle tyre forces, dynamic axle load transfer, yaw damping and handbrake oversteer")
 	print("Independent suspension: four raycast wheels, spring-damper travel and braking/cornering load transfer")
+	print("Vehicle suspension dynamics: terrain contact, spring-damper travel and acceleration load transfer")
 
 func _exit_tree() -> void:
 	if is_instance_valid(engine_audio):
