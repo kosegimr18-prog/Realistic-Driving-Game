@@ -782,7 +782,7 @@ func _is_reverse_lamp_active(speed_value: float) -> bool:
 	return speed_value < -0.2
 
 func _validate_reverse_lamp_logic() -> void:
-	if _is_reverse_lamp_active(-1.0) or _is_reverse_lamp_active(-0.21) or not _is_reverse_lamp_active(-0.3) or _is_reverse_lamp_active(0.0) or _is_reverse_lamp_active(1.0):
+	if not _is_reverse_lamp_active(-1.0) or not _is_reverse_lamp_active(-0.3) or _is_reverse_lamp_active(-0.1) or _is_reverse_lamp_active(0.0) or _is_reverse_lamp_active(1.0):
 		push_error("Reverse lamp logic test failed: white reverse lights must activate only while moving backwards")
 	else:
 		print("Reverse lamp logic test passed: rear white lights activate only in reverse")
