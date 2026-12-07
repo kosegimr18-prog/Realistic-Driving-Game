@@ -9,16 +9,16 @@
 - Build integration: GitHub Actions downloads this exact pinned file into `assets/vehicles/` before Godot imports and exports the project.
 - Orientation note: the source vehicle faces +X; the game aligns it to its road-forward axis (-Z).
 
-## Recorded Ferrari 250 GTO engine sound
+## Engine RPM loop layers
 
-- Source page: https://commons.wikimedia.org/wiki/File:Ferrari_250_GTO,_Engine_Sound.ogg
-- Direct file: https://upload.wikimedia.org/wikipedia/commons/8/8a/Ferrari_250_GTO%2C_Engine_Sound.ogg
-- File: `assets/audio/ferrari_250_gto_engine.ogg`
-- Creator: Provo rossi (self-published work on Wikimedia Commons).
-- License: Creative Commons Attribution 4.0 International (CC BY 4.0).
-- Required credit: "Ferrari 250 GTO, Engine Sound" by Provo rossi, licensed under CC BY 4.0.
-- Changes: used as an in-game looping engine layer; playback pitch and volume are adjusted according to vehicle speed and throttle.
-- Build integration: GitHub Actions downloads the original OGG file into `assets/audio/` before Godot imports and exports the project.
+- Source: https://opengameart.org/content/racing-car-engine-sound-loops
+- Author: domasx2.
+- Files: `assets/audio/engine_loops/loop_0.wav` through `loop_5.wav`.
+- License: CC0 1.0 Universal, as listed on the OpenGameArt asset page. The author states the loops were remade from a public-domain source recording; attribution is optional.
+- Purpose: six pre-pitched engine loop samples are blended according to simulated engine RPM and gear changes. This replaces the old single 60-second clip, whose full-file loop made the restart audible.
+- Build integration: GitHub Actions downloads all six WAV files before Godot imports the project.
+
+The previously tested Ferrari 250 GTO OGG sample is no longer used by the active engine audio system.
 
 ## City architecture models
 
