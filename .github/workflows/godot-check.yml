@@ -232,6 +232,10 @@ jobs:
             echo "The detailed urban street furniture was not created."
             exit 1
           fi
+          if ! grep -F "Accessible pedestrian crossings: 12 sloped curb ramps with tactile paving" runtime-check.log; then
+            echo "Accessible curb ramps and tactile paving were not created."
+            exit 1
+          fi
           if ! grep -F "Boulevard bus stops: 4 shelters with glass, steel frames, benches and lit panels" runtime-check.log; then
             echo "The detailed boulevard bus shelters were not created."
             exit 1
