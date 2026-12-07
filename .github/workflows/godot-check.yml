@@ -211,3 +211,7 @@ jobs:
             echo "Mission and economy system did not initialize."
             exit 1
           fi
+          if ! grep -E "Career save system: (new profile created|profile restored)" runtime-check.log; then
+            echo "Career save system did not initialize."
+            exit 1
+          fi
