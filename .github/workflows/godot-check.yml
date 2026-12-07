@@ -211,6 +211,10 @@ jobs:
             echo "The detailed urban street furniture was not created."
             exit 1
           fi
+          if ! grep -F "Boulevard bus stops: 4 shelters with glass, steel frames, benches and lit panels" runtime-check.log; then
+            echo "The detailed boulevard bus shelters were not created."
+            exit 1
+          fi
           if ! grep -F "Vehicle damage system: impact-based condition, reduced engine power, braking and tyre grip" runtime-check.log; then
             echo "The vehicle collision damage system did not initialize."
             exit 1
