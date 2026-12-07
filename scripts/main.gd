@@ -849,14 +849,14 @@ func _build_highway_overpass() -> void:
 	concrete_material.roughness = 0.88
 
 	_make_oriented_box(Vector3(road_x, deck_height, 160.0), Vector3(11.0, 0.55, deck_length), Color(0.1, 0.11, 0.12), Basis(), true, road_surface)
-	_make_oriented_box(Vector3(road_x, 3.2, 127.0), Vector3(11.0, 0.55, ramp_length), Color(0.1, 0.11, 0.12), Basis(Vector3.RIGHT, ramp_angle), true, road_surface)
-	_make_oriented_box(Vector3(road_x, 3.2, 193.0), Vector3(11.0, 0.55, ramp_length), Color(0.1, 0.11, 0.12), Basis(Vector3.RIGHT, -ramp_angle), true, road_surface)
+	_make_oriented_box(Vector3(road_x, 3.2, 127.0), Vector3(11.0, 0.55, ramp_length), Color(0.1, 0.11, 0.12), Basis(Vector3.RIGHT, -ramp_angle), true, road_surface)
+	_make_oriented_box(Vector3(road_x, 3.2, 193.0), Vector3(11.0, 0.55, ramp_length), Color(0.1, 0.11, 0.12), Basis(Vector3.RIGHT, ramp_angle), true, road_surface)
 
 	# Continuous concrete parapets protect both edges along the deck and sloped approaches.
 	for side in [-1.0, 1.0]:
 		_make_oriented_box(Vector3(road_x + side * 5.55, deck_height + 0.72, 160.0), Vector3(0.28, 1.15, deck_length), Color(0.34, 0.37, 0.39), true, barrier_material)
-		_make_oriented_box(Vector3(road_x + side * 5.55, 3.92, 127.0), Vector3(0.28, 1.15, ramp_length), Color(0.34, 0.37, 0.39), Basis(Vector3.RIGHT, ramp_angle), true, barrier_material)
-		_make_oriented_box(Vector3(road_x + side * 5.55, 3.92, 193.0), Vector3(0.28, 1.15, ramp_length), Color(0.34, 0.37, 0.39), Basis(Vector3.RIGHT, -ramp_angle), true, barrier_material)
+		_make_oriented_box(Vector3(road_x + side * 5.55, 3.92, 127.0), Vector3(0.28, 1.15, ramp_length), Color(0.34, 0.37, 0.39), Basis(Vector3.RIGHT, -ramp_angle), true, barrier_material)
+		_make_oriented_box(Vector3(road_x + side * 5.55, 3.92, 193.0), Vector3(0.28, 1.15, ramp_length), Color(0.34, 0.37, 0.39), Basis(Vector3.RIGHT, ramp_angle), true, barrier_material)
 
 	# Paired piers stand outside the ground-level carriageway, leaving the junction open.
 	for support_z in [149.0, 171.0]:
@@ -869,8 +869,8 @@ func _build_highway_overpass() -> void:
 	marking_material.roughness = 0.82
 	for side in [-1.0, 1.0]:
 		_make_oriented_box(Vector3(road_x + side * 4.45, deck_height + 0.29, 160.0), Vector3(0.13, 0.025, deck_length - 1.0), Color.WHITE, Basis(), false, marking_material)
-		_make_oriented_box(Vector3(road_x + side * 4.45, 3.49, 127.0), Vector3(0.13, 0.025, ramp_length - 1.0), Color.WHITE, Basis(Vector3.RIGHT, ramp_angle), false, marking_material)
-		_make_oriented_box(Vector3(road_x + side * 4.45, 3.49, 193.0), Vector3(0.13, 0.025, ramp_length - 1.0), Color.WHITE, Basis(Vector3.RIGHT, -ramp_angle), false, marking_material)
+		_make_oriented_box(Vector3(road_x + side * 4.45, 3.49, 127.0), Vector3(0.13, 0.025, ramp_length - 1.0), Color.WHITE, Basis(Vector3.RIGHT, -ramp_angle), false, marking_material)
+		_make_oriented_box(Vector3(road_x + side * 4.45, 3.49, 193.0), Vector3(0.13, 0.025, ramp_length - 1.0), Color.WHITE, Basis(Vector3.RIGHT, ramp_angle), false, marking_material)
 	for dash_z in [153.0, 159.0, 165.0]:
 		_make_box(Vector3(road_x, deck_height + 0.292, dash_z), Vector3(0.14, 0.025, 3.0), Color(0.92, 0.84, 0.55), false, marking_material)
 
@@ -906,9 +906,10 @@ func _validate_overpass_geometry() -> void:
 	var ramp_length := 42.0
 	var ramp_rise := deck_clearance - 0.2
 	var grade := ramp_rise / ramp_length
-	var north_angle := asin(grade)
-	var south_angle := asin(-grade)
-	var valid := deck_clearance >= 5.5 and grade > 0.0 and grade < 0.18 and north_angle > 0.0 and south_angle < 0.0
+	var ramp_angle := asin(grade)
+	var north_ramp_rise := (Basis(Vector3.RIGHT, -ramp_angle) * Vector3.BACK).y
+	var south_ramp_rise := (Basis(Vector3.RIGHT, ramp_angle) * Vector3.BACK).y
+	var valid := deck_clearance >= 5.5 and grade > 0.0 and grade < 0.18 and north_ramp_rise > 0.0 and south_ramp_rise < 0.0
 	if not valid:
 		push_error("Overpass geometry test failed: deck clearance or approach grades are outside the configured limits")
 	else:
