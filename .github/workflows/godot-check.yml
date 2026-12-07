@@ -196,6 +196,10 @@ jobs:
             echo "The eight animated sidewalk pedestrians were not created."
             exit 1
           fi
+          if ! grep -F "with opposing walking directions and stride cycles" runtime-check.log; then
+            echo "Opposing pedestrian sidewalk flow did not initialize."
+            exit 1
+          fi
           if ! grep -F "Dynamic day-night cycle: animated sky, ambient light, fog and sun over 12 minutes" runtime-check.log; then
             echo "The dynamic day-night lighting cycle did not initialize."
             exit 1
