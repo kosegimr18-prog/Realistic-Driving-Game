@@ -12,6 +12,7 @@ A free Godot 4.4.1 driving-game prototype targeting Android.
 - Basic cockpit layout, steering-wheel response and brake-light response on the fallback vehicle.
 - Six simple traffic vehicles and a live speed display in km/h.
 - City sidewalks, curbs, zebra crossings, stop lines, shopfronts and facade windows; repeated facade and road details are batched with MultiMesh for mobile efficiency.
+- CC0 Poly Haven asphalt PBR albedo, OpenGL normal and roughness maps with world-triplanar road mapping.
 - Six CC0 pre-pitched engine loop samples crossfaded by simulated RPM and gear changes, avoiding audible restarts from a long looping recording.
 - Imported vehicle wheel-mesh animation and front-wheel steering response.
 - Pinned CC0 1.0 vehicle asset fetched by GitHub Actions during validation and Android builds. When the asset is present, it replaces the primitive fallback visuals.
