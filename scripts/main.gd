@@ -125,18 +125,30 @@ func _build_traffic() -> void:
 		headlights.emission_enabled = true
 		headlights.emission = Color(1.0, 0.82, 0.5)
 		headlights.emission_energy_multiplier = 0.7
+		var front_z: float = 1.92 if i % 2 == 0 else -1.92
 		for x in [-0.58, 0.58]:
 			var lamp := MeshInstance3D.new()
 			var lamp_mesh := BoxMesh.new()
 			lamp_mesh.size = Vector3(0.25, 0.13, 0.06)
 			lamp.mesh = lamp_mesh
-			lamp.position = Vector3(x, 0.82, -1.92)
+			lamp.position = Vector3(x, 0.82, front_z)
 			lamp.material_override = headlights
 			vehicle.add_child(lamp)
-		vehicle.position = Vector3(-3.0 if i % 2 == 0 else 3.0, 0.0, -55.0 - float(i) * 48.0)
+		var traffic_body := StaticBody3D.new()
+		var traffic_collision := CollisionShape3D.new()
+		var traffic_shape := BoxShape3D.new()
+		traffic_shape.size = Vector3(1.85, 1.0, 4.0)
+		traffic_collision.shape = traffic_shape
+		traffic_collision.position.y = 0.72
+		traffic_body.add_child(traffic_collision)
+		vehicle.add_child(traffic_body)
+		var oncoming: bool = i % 2 == 0
+		vehicle.position = Vector3(-3.0 if oncoming else 3.0, 0.0, -55.0 - float(i) * 48.0)
+		vehicle.rotation.y = PI if oncoming else 0.0
 		add_child(vehicle)
 		traffic_cars.append(vehicle)
-		traffic_speeds.append(8.0 + float(i % 3) * 2.2)
+		var traffic_speed: float = 8.0 + float(i % 3) * 2.2
+		traffic_speeds.append(traffic_speed if oncoming else -traffic_speed * 0.72)
 
 func _update_traffic(delta: float) -> void:
 	if not is_instance_valid(car):
@@ -144,9 +156,10 @@ func _update_traffic(delta: float) -> void:
 	for i in range(traffic_cars.size()):
 		var vehicle := traffic_cars[i]
 		vehicle.position.z += traffic_speeds[i] * delta
-		if vehicle.position.z > car.global_position.z + 38.0:
-			vehicle.position.z = car.global_position.z - randf_range(230.0, 390.0)
-			vehicle.position.x = -3.0 if randi() % 2 == 0 else 3.0
+		if traffic_speeds[i] > 0.0 and vehicle.position.z > car.global_position.z + 40.0:
+			vehicle.position.z = car.global_position.z - randf_range(180.0, 300.0)
+		elif traffic_speeds[i] < 0.0 and vehicle.position.z < car.global_position.z - 300.0:
+			vehicle.position.z = car.global_position.z + randf_range(55.0, 150.0)
 
 func _build_street_props() -> void:
 	for i in range(48):
