@@ -247,6 +247,14 @@ jobs:
             echo "Elevated bypass scene did not initialize."
             exit 1
           fi
+          if ! grep -F "Industrial district test passed: service road, clear gate, six loading doors and three containers are configured" runtime-check.log; then
+            echo "Industrial logistics district validation failed."
+            exit 1
+          fi
+          if ! grep -F "Industrial logistics district: two warehouses, six roller shutters, three cargo containers, loading bays and gated service access" runtime-check.log; then
+            echo "Industrial logistics district did not initialize."
+            exit 1
+          fi
           if ! grep -F "Reverse lamp logic test passed: rear white lights activate only in reverse" runtime-check.log; then
             echo "Reverse lamp state validation failed."
             exit 1
