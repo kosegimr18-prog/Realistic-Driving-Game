@@ -139,6 +139,18 @@ jobs:
           fi
 
 
+      - name: Run main scene and verify runtime assets
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --quit-after 5 2>&1 | tee runtime-check.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" runtime-check.log; then
+            exit 1
+          fi
+          grep -F "Loaded CC0 engine loop layers: 6" runtime-check.log
+          grep -F "hub-centered wheel rigs: 4 | steerable front hubs: 2" runtime-check.log
+          grep -F "Loaded CC0 city models: 30" runtime-check.log
+
       - name: Export debug APK
         run: |
           set -o pipefail
