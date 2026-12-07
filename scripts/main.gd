@@ -11,6 +11,13 @@ var damage_label: Label
 var repair_button: Button
 var fuel_label: Label
 var refuel_button: Button
+var mission_label: Label
+var money_label: Label
+var mission_marker: MeshInstance3D
+var mission_targets: Array[Vector3] = [Vector3(0.0, 0.0, -120.0), Vector3(80.0, 0.0, 80.0), Vector3(-160.0, 0.0, 160.0)]
+var mission_names: Array[String] = ["Downtown delivery", "East district delivery", "West district delivery"]
+var mission_index := 0
+var player_money := 1000
 var traffic_cars: Array[Node3D] = []
 var traffic_speeds: Array[float] = []
 var traffic_current_speeds: Array[float] = []
@@ -65,6 +72,7 @@ func _ready() -> void:
 	_build_car()
 	_build_camera()
 	_build_hud()
+	_build_mission_system()
 	print("Vehicle damage system: impact-based condition, reduced engine power, braking and tyre grip")
 	print("Repair service: dealership proximity check, stationary-only repair and full condition restore")
 	print("Fuel station service: nearby stationary refuelling with 55L tank restoration")
@@ -75,6 +83,7 @@ func _process(delta: float) -> void:
 	_update_traffic_signals(delta)
 	_update_pedestrians(delta)
 	_update_traffic(delta)
+	_update_missions()
 	if is_instance_valid(car) and is_instance_valid(camera):
 		if is_instance_valid(rain_particles):
 			rain_particles.global_position = car.global_position + Vector3(0.0, 11.0, 0.0)
@@ -108,7 +117,10 @@ func _process(delta: float) -> void:
 			var service_distance := car.global_position.distance_to(Vector3(-200.0, car.global_position.y, 0.0))
 			var stopped_for_service := absf(float(car.get("speed"))) < 1.0
 			repair_button.visible = service_distance <= 18.0 and stopped_for_service
-			repair_button.disabled = float(car.get("vehicle_damage")) <= 0.01
+			var repair_cost := int(ceil(float(car.get("vehicle_damage")) * 8.0))
+			repair_button.disabled = float(car.get("vehicle_damage")) <= 0.01 or player_money < repair_cost
+		if is_instance_valid(money_label):
+			money_label.text = "CASH  $%d" % player_money
 		if is_instance_valid(fuel_label):
 			var fuel_value := float(car.get("fuel_liters"))
 			fuel_label.text = "FUEL  %02d / 55 L" % int(ceil(fuel_value))
@@ -116,7 +128,8 @@ func _process(delta: float) -> void:
 		if is_instance_valid(refuel_button):
 			var station_distance := car.global_position.distance_to(Vector3(200.0, car.global_position.y, 0.0))
 			refuel_button.visible = station_distance <= 20.0 and absf(float(car.get("speed"))) < 1.0
-			refuel_button.disabled = float(car.get("fuel_liters")) >= 54.99
+			var refuel_cost := int(ceil((55.0 - float(car.get("fuel_liters"))) * 2.0))
+			refuel_button.disabled = float(car.get("fuel_liters")) >= 54.99 or player_money < refuel_cost
 
 func _setup_input() -> void:
 	_add_key("accelerate", KEY_W)
@@ -952,6 +965,18 @@ func _build_hud() -> void:
 	fuel_label.add_theme_font_size_override("font_size", 17)
 	fuel_label.add_theme_color_override("font_color", Color(0.35, 0.95, 0.55))
 	layer.add_child(fuel_label)
+	money_label = Label.new()
+	money_label.text = "CASH  $1000"
+	money_label.position = Vector2(22, 100)
+	money_label.add_theme_font_size_override("font_size", 17)
+	money_label.add_theme_color_override("font_color", Color(0.98, 0.82, 0.38))
+	layer.add_child(money_label)
+	mission_label = Label.new()
+	mission_label.text = "MISSION  Drive to the marked destination"
+	mission_label.position = Vector2(22, 128)
+	mission_label.add_theme_font_size_override("font_size", 17)
+	mission_label.add_theme_color_override("font_color", Color(0.95, 0.91, 0.72))
+	layer.add_child(mission_label)
 
 	_make_touch_button(layer, "◀", Vector2(28, -125), Vector2(82, 82), "steer_left")
 	_make_touch_button(layer, "▶", Vector2(122, -125), Vector2(82, 82), "steer_right")
@@ -994,8 +1019,13 @@ func _refuel_vehicle() -> void:
 	var station_distance := car.global_position.distance_to(Vector3(200.0, car.global_position.y, 0.0))
 	if station_distance > 20.0 or absf(float(car.get("speed"))) >= 1.0:
 		return
+	var litres_to_add := 55.0 - float(car.get("fuel_liters"))
+	var refuel_cost := int(ceil(litres_to_add * 2.0))
+	if player_money < refuel_cost:
+		return
+	player_money -= refuel_cost
 	car.set("fuel_liters", 55.0)
-	print("Vehicle refuelled at gas station: tank restored to 55L")
+	print("Vehicle refuelled at gas station: tank restored to 55L | cost $", refuel_cost)
 
 func _repair_vehicle() -> void:
 	if not is_instance_valid(car):
@@ -1003,9 +1033,43 @@ func _repair_vehicle() -> void:
 	var service_distance := car.global_position.distance_to(Vector3(-200.0, car.global_position.y, 0.0))
 	if service_distance > 18.0 or absf(float(car.get("speed"))) >= 1.0:
 		return
+	var repair_cost := int(ceil(float(car.get("vehicle_damage")) * 8.0))
+	if player_money < repair_cost:
+		return
+	player_money -= repair_cost
 	car.set("vehicle_damage", 0.0)
 	car.set("speed", 0.0)
-	print("Vehicle repaired at dealership: condition restored to 100%")
+	print("Vehicle repaired at dealership: condition restored to 100% | cost $", repair_cost)
+
+func _build_mission_system() -> void:
+	mission_marker = MeshInstance3D.new()
+	var marker_mesh := CylinderMesh.new()
+	marker_mesh.top_radius = 0.22
+	marker_mesh.bottom_radius = 1.1
+	marker_mesh.height = 3.8
+	mission_marker.mesh = marker_mesh
+	var marker_material := StandardMaterial3D.new()
+	marker_material.albedo_color = Color(1.0, 0.68, 0.12, 0.72)
+	marker_material.emission_enabled = true
+	marker_material.emission = Color(1.0, 0.42, 0.04)
+	marker_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mission_marker.material_override = marker_material
+	add_child(mission_marker)
+	mission_marker.global_position = mission_targets[mission_index] + Vector3(0.0, 1.9, 0.0)
+	print("Mission and economy system: rotating delivery destinations, cash rewards, paid repairs and fuel")
+
+func _update_missions() -> void:
+	if not is_instance_valid(car) or mission_targets.is_empty():
+		return
+	var destination := mission_targets[mission_index]
+	var distance_to_goal := Vector2(car.global_position.x - destination.x, car.global_position.z - destination.z).length()
+	if is_instance_valid(mission_label):
+		mission_label.text = "MISSION  %s  |  %dm" % [mission_names[mission_index], int(round(distance_to_goal))]
+	if distance_to_goal <= 12.0 and absf(float(car.get("speed"))) < 18.0:
+		player_money += 350
+		print("Delivery completed: ", mission_names[mission_index], " | reward $350")
+		mission_index = (mission_index + 1) % mission_targets.size()
+		mission_marker.global_position = mission_targets[mission_index] + Vector3(0.0, 1.9, 0.0)
 
 func _make_touch_button(layer: CanvasLayer, caption: String, offset: Vector2, size: Vector2, action: String) -> void:
 	var button := Button.new()
