@@ -106,14 +106,14 @@ func _physics_process(delta: float) -> void:
 		var throttle_amount := 1.0 if gas_pressed else Input.get_action_strength("accelerate")
 		var speed_mps := absf(speed)
 		# Five forward gear ratios create the characteristic RPM drop at each upshift.
-		var gear_limits := [8.0, 15.0, 22.0, 30.0, 38.0]
-		var gear_ratios := [4.0, 2.8, 2.0, 1.5, 1.15]
+		var gear_limits: Array[float] = [8.0, 15.0, 22.0, 30.0, 38.0]
+		var gear_ratios: Array[float] = [4.0, 2.8, 2.0, 1.5, 1.15]
 		var gear_index := 0
 		while gear_index < gear_limits.size() - 1 and speed_mps > gear_limits[gear_index]:
 			gear_index += 1
-		var mechanical_rpm := 900.0 + speed_mps * gear_ratios[gear_index] * 95.0
-		var rev_rpm := 900.0 + throttle_amount * 3000.0
-		var target_rpm := clampf(maxf(mechanical_rpm, rev_rpm), 900.0, 5200.0)
+		var mechanical_rpm: float = 900.0 + speed_mps * gear_ratios[gear_index] * 95.0
+		var rev_rpm: float = 900.0 + throttle_amount * 3000.0
+		var target_rpm: float = clampf(maxf(mechanical_rpm, rev_rpm), 900.0, 5200.0)
 		engine_rpm = move_toward(engine_rpm, target_rpm, (4200.0 if target_rpm > engine_rpm else 3000.0) * delta)
 		var rpm_ratio := clampf((engine_rpm - 900.0) / 4300.0, 0.0, 1.0)
 		var sample_position := rpm_ratio * float(engine_audio_players.size() - 1)
