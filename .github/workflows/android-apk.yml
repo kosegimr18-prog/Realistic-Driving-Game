@@ -55,14 +55,14 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Optimize city GLB textures and geometry
+      - name: Resize city GLB textures for mobile
         shell: bash
         run: |
           set -euo pipefail
           npm install --global @gltf-transform/cli
           for model in assets/city/*.glb; do
             optimized="${model%.glb}.optimized.glb"
-            gltf-transform optimize "$model" "$optimized" --compress false --texture-compress ktx2 --texture-size 1024
+            gltf-transform resize "$model" "$optimized" --width 1024 --height 1024
             mv "$optimized" "$model"
           done
           du -h assets/city/*.glb
