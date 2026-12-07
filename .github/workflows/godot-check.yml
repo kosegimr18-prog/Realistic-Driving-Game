@@ -203,6 +203,10 @@ jobs:
             echo "The default high graphics preset was not applied."
             exit 1
           fi
+          if ! grep -F "Settings panel: weather and graphics controls available from the HUD" runtime-check.log; then
+            echo "The in-game settings panel did not initialize."
+            exit 1
+          fi
           if ! grep -F "Urban street furniture: benches, litter bins and pedestrian bollards instanced" runtime-check.log; then
             echo "The detailed urban street furniture was not created."
             exit 1
