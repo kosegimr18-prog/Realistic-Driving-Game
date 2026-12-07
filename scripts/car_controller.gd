@@ -37,7 +37,7 @@ var imported_steering_pivot: Node3D
 
 func _ready() -> void:
 	_build_vehicle()
-	print("Vehicle handling model: speed-aware two-axle tyre-force dynamics, front/rear slip angles, handbrake oversteer and chassis weight transfer")
+	print("Vehicle handling model: two-axle tyre forces, dynamic axle load transfer, yaw damping and handbrake oversteer")
 
 func _exit_tree() -> void:
 	if is_instance_valid(engine_audio):
