@@ -5,15 +5,20 @@ var car: CharacterBody3D
 var camera: Camera3D
 var camera_offset := Vector3(0, 5.2, 10.5)
 var speed_label: Label
+var traffic_cars: Array[Node3D] = []
+var traffic_speeds: Array[float] = []
 
 func _ready() -> void:
+	randomize()
 	_setup_input()
 	_build_environment()
+	_build_traffic()
 	_build_car()
 	_build_camera()
 	_build_hud()
 
 func _process(delta: float) -> void:
+	_update_traffic(delta)
 	if is_instance_valid(car) and is_instance_valid(camera):
 		var target := car.global_position + car.global_transform.basis * camera_offset
 		var follow_speed: float = 4.0 + minf(abs(float(car.get("speed"))) * 0.035, 1.5)
@@ -56,31 +61,103 @@ func _build_environment() -> void:
 	sun.light_energy = 1.15
 	add_child(sun)
 
-	_make_box(Vector3(0, -0.35, 0), Vector3(200, 0.5, 200), Color(0.18, 0.38, 0.19), true)
-	_make_box(Vector3(0, -0.02, 0), Vector3(12, 0.12, 180), Color(0.12, 0.13, 0.15), true)
+	_make_box(Vector3(0, -0.35, 0), Vector3(520, 0.5, 520), Color(0.18, 0.38, 0.19), true)
+	_make_box(Vector3(0, -0.02, 0), Vector3(12, 0.12, 500), Color(0.12, 0.13, 0.15), true)
 	for side in [-1, 1]:
-		_make_box(Vector3(side * 6.35, 0.03, 0), Vector3(0.22, 0.08, 180), Color(0.92, 0.9, 0.75), false)
-	for z in range(-85, 90, 10):
+		_make_box(Vector3(side * 6.35, 0.03, 0), Vector3(0.22, 0.08, 500), Color(0.92, 0.9, 0.75), false)
+	for z in range(-245, 250, 10):
 		_make_box(Vector3(0, 0.045, z), Vector3(0.16, 0.025, 4.0), Color(0.95, 0.88, 0.55), false)
 	_build_street_props()
-	for i in range(18):
-		var z := -82.0 + float(i) * 9.5
+	for i in range(52):
+		var z := -245.0 + float(i) * 9.5
 		for side in [-1, 1]:
 			var height := 5.0 + float((i * 7 + side * 3) % 8)
 			var width := 5.0 + float((i * 3) % 4)
 			var building_color := Color(0.34 + float(i % 4) * 0.07, 0.36, 0.4 + float(i % 3) * 0.06)
 			_make_box(Vector3(side * (12.0 + width * 0.5), height * 0.5, z), Vector3(width, height, 6.5), building_color, true)
 
+
+func _build_traffic() -> void:
+	var paint_colors: Array[Color] = [
+		Color(0.72, 0.12, 0.08), Color(0.82, 0.82, 0.78),
+		Color(0.12, 0.22, 0.28), Color(0.72, 0.58, 0.18),
+		Color(0.16, 0.38, 0.22), Color(0.24, 0.24, 0.28)
+	]
+	for i in range(6):
+		var vehicle := Node3D.new()
+		vehicle.name = "TrafficVehicle_%02d" % i
+		var body := MeshInstance3D.new()
+		var body_mesh := BoxMesh.new()
+		body_mesh.size = Vector3(1.8, 0.68, 3.8)
+		body.mesh = body_mesh
+		body.position.y = 0.72
+		var paint := StandardMaterial3D.new()
+		paint.albedo_color = paint_colors[i]
+		paint.metallic = 0.28
+		paint.roughness = 0.38
+		body.material_override = paint
+		vehicle.add_child(body)
+		var cabin := MeshInstance3D.new()
+		var cabin_mesh := BoxMesh.new()
+		cabin_mesh.size = Vector3(1.5, 0.68, 1.75)
+		cabin.mesh = cabin_mesh
+		cabin.position = Vector3(0, 1.34, 0.2)
+		var glass := StandardMaterial3D.new()
+		glass.albedo_color = Color(0.035, 0.075, 0.095)
+		cabin.material_override = glass
+		vehicle.add_child(cabin)
+		for x in [-0.94, 0.94]:
+			for z in [-1.22, 1.22]:
+				var wheel := MeshInstance3D.new()
+				var wheel_mesh := CylinderMesh.new()
+				wheel_mesh.top_radius = 0.34
+				wheel_mesh.bottom_radius = 0.34
+				wheel_mesh.height = 0.22
+				wheel.mesh = wheel_mesh
+				wheel.rotation.z = PI / 2.0
+				wheel.position = Vector3(x, 0.36, z)
+				var rubber := StandardMaterial3D.new()
+				rubber.albedo_color = Color(0.018, 0.018, 0.02)
+				wheel.material_override = rubber
+				vehicle.add_child(wheel)
+		var headlights := StandardMaterial3D.new()
+		headlights.albedo_color = Color(1.0, 0.9, 0.65)
+		headlights.emission_enabled = true
+		headlights.emission = Color(1.0, 0.82, 0.5)
+		headlights.emission_energy_multiplier = 0.7
+		for x in [-0.58, 0.58]:
+			var lamp := MeshInstance3D.new()
+			var lamp_mesh := BoxMesh.new()
+			lamp_mesh.size = Vector3(0.25, 0.13, 0.06)
+			lamp.mesh = lamp_mesh
+			lamp.position = Vector3(x, 0.82, -1.92)
+			lamp.material_override = headlights
+			vehicle.add_child(lamp)
+		vehicle.position = Vector3(-3.0 if i % 2 == 0 else 3.0, 0.0, -55.0 - float(i) * 48.0)
+		add_child(vehicle)
+		traffic_cars.append(vehicle)
+		traffic_speeds.append(8.0 + float(i % 3) * 2.2)
+
+func _update_traffic(delta: float) -> void:
+	if not is_instance_valid(car):
+		return
+	for i in range(traffic_cars.size()):
+		var vehicle := traffic_cars[i]
+		vehicle.position.z += traffic_speeds[i] * delta
+		if vehicle.position.z > car.global_position.z + 38.0:
+			vehicle.position.z = car.global_position.z - randf_range(230.0, 390.0)
+			vehicle.position.x = -3.0 if randi() % 2 == 0 else 3.0
+
 func _build_street_props() -> void:
-	for i in range(16):
-		var z := -78.0 + float(i) * 10.0
+	for i in range(48):
+		var z := -235.0 + float(i) * 10.0
 		for side in [-1, 1]:
 			var x := float(side) * 8.2
 			_make_box(Vector3(x, 2.2, z), Vector3(0.12, 4.4, 0.12), Color(0.2, 0.21, 0.22), false)
 			_make_box(Vector3(x - float(side) * 0.55, 4.35, z), Vector3(1.2, 0.12, 0.12), Color(0.2, 0.21, 0.22), false)
 			_make_box(Vector3(x - float(side) * 1.05, 4.2, z), Vector3(0.5, 0.16, 0.28), Color(0.95, 0.83, 0.55), false)
-	for i in range(12):
-		var z := -72.0 + float(i) * 13.0
+	for i in range(40):
+		var z := -235.0 + float(i) * 12.0
 		for side in [-1, 1]:
 			var trunk := MeshInstance3D.new()
 			var trunk_mesh := CylinderMesh.new()
