@@ -68,3 +68,7 @@ jobs:
             echo "The pinned CC0 vehicle model did not activate in the main scene."
             exit 1
           fi
+          if ! grep -F "Loaded recorded engine sound: res://assets/audio/ferrari_250_gto_engine.ogg" runtime-check.log; then
+            echo "The recorded CC BY 4.0 engine sound did not load in the main scene."
+            exit 1
+          fi
