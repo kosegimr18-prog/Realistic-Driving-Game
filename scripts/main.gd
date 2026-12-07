@@ -71,6 +71,7 @@ var pedestrian_left_arms: Array[Node3D] = []
 var pedestrian_right_arms: Array[Node3D] = []
 var pedestrian_speeds: Array[float] = []
 var pedestrian_phases: Array[float] = []
+var pedestrian_directions: Array[float] = []
 
 func _exit_tree() -> void:
 	# City GLBs are loaded without the global resource cache; release our scene refs on exit.
@@ -923,7 +924,11 @@ func _build_pedestrians() -> void:
 		var pedestrian := Node3D.new()
 		pedestrian.name = "Sidewalk_Pedestrian_%02d" % i
 		var side := -1.0 if i % 2 == 0 else 1.0
-		pedestrian.position = Vector3(side * 7.42, 0.12, -190.0 + float(i) * 52.0)
+		var direction := -1.0 if i % 2 == 0 else 1.0
+		var lane_index := int(i / 2)
+		var start_z := 190.0 - float(lane_index) * 104.0 if direction < 0.0 else -190.0 + float(lane_index) * 104.0
+		pedestrian.position = Vector3(side * 7.42, 0.12, start_z)
+		pedestrian.rotation.y = PI if direction < 0.0 else 0.0
 		add_child(pedestrian)
 		var clothing := StandardMaterial3D.new()
 		clothing.albedo_color = clothing_colors[i]
@@ -969,7 +974,8 @@ func _build_pedestrians() -> void:
 		pedestrian_right_arms.append(right_arm)
 		pedestrian_speeds.append(0.72 + float(i % 3) * 0.16)
 		pedestrian_phases.append(float(i) * 1.7)
-	print("Animated sidewalk pedestrians: ", pedestrian_roots.size())
+		pedestrian_directions.append(direction)
+	print("Animated sidewalk pedestrians: ", pedestrian_roots.size(), " with opposing walking directions and stride cycles")
 
 func _make_pedestrian_limb(parent: Node3D, pivot_position: Vector3, limb_height: float, limb_radius: float, material: Material) -> Node3D:
 	var pivot := Node3D.new()
@@ -988,10 +994,13 @@ func _make_pedestrian_limb(parent: Node3D, pivot_position: Vector3, limb_height:
 func _update_pedestrians(delta: float) -> void:
 	for i in range(pedestrian_roots.size()):
 		var pedestrian := pedestrian_roots[i]
-		pedestrian.position.z += pedestrian_speeds[i] * delta
+		pedestrian.position.z += pedestrian_speeds[i] * pedestrian_directions[i] * delta
 		if pedestrian.position.z > 235.0:
 			pedestrian.position.z = -235.0
+		elif pedestrian.position.z < -235.0:
+			pedestrian.position.z = 235.0
 		var stride_phase := pedestrian_phases[i] + pedestrian.position.z * 0.11
+		pedestrian.position.y = 0.12 + absf(sin(stride_phase * 2.0)) * 0.025
 		var swing := sin(stride_phase) * 0.34
 		pedestrian_left_legs[i].rotation.x = swing
 		pedestrian_right_legs[i].rotation.x = -swing
