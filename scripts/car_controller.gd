@@ -20,6 +20,8 @@ var visual_root: Node3D
 var wheel_nodes: Array[MeshInstance3D] = []
 var front_wheels: Array[MeshInstance3D] = []
 var visual_steer := 0.0
+var steering_wheel_visual: MeshInstance3D
+var brake_lamp_materials: Array[StandardMaterial3D] = []
 
 func _ready() -> void:
 	_build_vehicle()
@@ -69,6 +71,10 @@ func _physics_process(delta: float) -> void:
 	speed = -actual_local_velocity.z
 	visual_steer = move_toward(visual_steer, steer_input, delta * 5.0)
 	visual_root.rotation.z = lerp(visual_root.rotation.z, -visual_steer * (0.075 if handbrake else 0.045), 1.0 - exp(-5.0 * delta))
+	if is_instance_valid(steering_wheel_visual):
+		steering_wheel_visual.rotation.x = PI / 2.0 + visual_steer * 0.55
+	for lamp_material in brake_lamp_materials:
+		lamp_material.emission_energy_multiplier = 1.8 if brake_pressed or Input.get_action_strength("brake") > 0.1 or handbrake else 0.18
 	for wheel in wheel_nodes:
 		wheel.rotate_x(-speed * delta / 0.38)
 	for wheel in front_wheels:
@@ -147,6 +153,7 @@ func _build_vehicle() -> void:
 		visual_root.add_child(lamp)
 
 	_build_cockpit()
+	_build_brake_lamps()
 
 func _build_cockpit() -> void:
 	# Dark cabin surfaces and restrained emissive details make the interior camera useful.
@@ -164,6 +171,7 @@ func _build_cockpit() -> void:
 	wheel_ring.inner_radius = 0.28
 	wheel_ring.outer_radius = 0.34
 	steering_wheel.mesh = wheel_ring
+	steering_wheel_visual = steering_wheel
 	steering_wheel.position = Vector3(-0.48, 1.2, -0.43)
 	steering_wheel.rotation.x = PI / 2.0
 	var leather := StandardMaterial3D.new()
@@ -175,6 +183,22 @@ func _build_cockpit() -> void:
 
 	_add_cockpit_box(Vector3(0.12, 0.24, 0.12), Vector3(0.18, 0.92, -0.38), Color(0.07, 0.075, 0.08), 0.55)
 	_add_cockpit_box(Vector3(0.22, 0.07, 0.2), Vector3(0.18, 1.04, -0.38), Color(0.16, 0.17, 0.18), 0.72)
+
+func _build_brake_lamps() -> void:
+	for x in [-0.68, 0.68]:
+		var lamp := MeshInstance3D.new()
+		var lamp_mesh := BoxMesh.new()
+		lamp_mesh.size = Vector3(0.38, 0.18, 0.07)
+		lamp.mesh = lamp_mesh
+		lamp.position = Vector3(x, 0.98, 2.035)
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color(0.62, 0.012, 0.008)
+		material.emission_enabled = true
+		material.emission = Color(1.0, 0.018, 0.008)
+		material.emission_energy_multiplier = 0.18
+		lamp.material_override = material
+		visual_root.add_child(lamp)
+		brake_lamp_materials.append(material)
 
 func _add_cockpit_box(size: Vector3, pos: Vector3, color: Color, metallic_value: float, emissive: bool = false) -> void:
 	var part := MeshInstance3D.new()
