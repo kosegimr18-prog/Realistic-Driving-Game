@@ -959,7 +959,7 @@ func _set_traffic_lamp_state(red_lamps: Array[MeshInstance3D], amber_lamps: Arra
 		lamp.visible = state == 2
 
 func _build_traffic() -> void:
- 	var fallback_traffic_scene := load("res://assets/vehicles/spectral_gt_rs_game_ready.glb") as PackedScene
+	var fallback_traffic_scene := load("res://assets/vehicles/spectral_gt_rs_game_ready.glb") as PackedScene
 	var traffic_model_paths: Array[String] = [
 		"res://assets/vehicles/1990s_family_sedan.glb",
 		"res://assets/vehicles/black_crossover_suv.glb",
@@ -989,7 +989,7 @@ func _build_traffic() -> void:
 		var oncoming: bool = i % 2 == 0
 		var vehicle := Node3D.new()
 		vehicle.name = "TrafficVehicle_%02d" % i
- 		var selected_scene: PackedScene = traffic_scenes[i % traffic_scenes.size()] if not traffic_scenes.is_empty() else fallback_traffic_scene
+		var selected_scene: PackedScene = traffic_scenes[i % traffic_scenes.size()] if not traffic_scenes.is_empty() else fallback_traffic_scene
 		if selected_scene != null:
 			var imported_traffic := selected_scene.instantiate() as Node3D
 			if imported_traffic != null:
