@@ -160,6 +160,10 @@ jobs:
             echo "Per-wheel turning speed calculation did not initialize."
             exit 1
           fi
+          if ! grep -F "Wheel kinematics test passed: outer wheel travels faster in a forward turn and both wheels reverse correctly" runtime-check.log; then
+            echo "Forward/reverse per-wheel rotation and cornering speed validation failed."
+            exit 1
+          fi
           if ! grep -F "Steering response test passed: gradual input ramp and controlled return to center" runtime-check.log; then
             echo "Rate-limited steering response validation did not pass."
             exit 1
