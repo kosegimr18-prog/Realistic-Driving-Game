@@ -199,7 +199,7 @@ jobs:
             echo "The dealership repair service did not initialize."
             exit 1
           fi
-          if ! grep -F "Fuel simulation: 55L tank, throttle and speed-based consumption, engine cutoff when empty" runtime-check.log; then
+          if ! grep -F "Fuel simulation: 55L tank, distance-based 11-18L/100km use, idle burn and empty-tank cutoff" runtime-check.log; then
             echo "Fuel simulation did not initialize."
             exit 1
           fi
