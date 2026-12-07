@@ -541,19 +541,30 @@ func _build_roadside_signage() -> void:
 	var poles: Array[Transform3D] = []
 	var panels: Array[Transform3D] = []
 	var accents: Array[Transform3D] = []
+	var readable_sign_count := 0
+	var boulevard_names: Array[String] = ["NORTH", "OLD TOWN", "CITY CENTER", "MARKET", "EAST", "AIRPORT"]
 	for side in [-1.0, 1.0]:
-		for street_z in [-200.0, -120.0, -40.0, 40.0, 120.0, 200.0]:
+		for street_index in range(6):
+			var street_z: float = [-200.0, -120.0, -40.0, 40.0, 120.0, 200.0][street_index]
 			var sign_x: float = side * 9.05
 			poles.append(Transform3D(Basis(), Vector3(sign_x, 1.32, street_z)))
 			panels.append(Transform3D(Basis(), Vector3(sign_x, 2.35, street_z)))
 			accents.append(Transform3D(Basis(), Vector3(sign_x, 2.66, street_z)))
+			var face_rotation := PI / 2.0 if side > 0.0 else -PI / 2.0
+			var face_offset := -0.068 if side > 0.0 else 0.068
+			_add_roadside_label(boulevard_names[street_index], Vector3(sign_x + face_offset, 2.35, street_z), face_rotation)
+			readable_sign_count += 1
 	# Smaller district direction boards at the four main north-south avenue junctions.
+	var district_names: Array[String] = ["DOWNTOWN", "WEST END", "RIVER SIDE"]
 	for road_x in [-160.0, -80.0, 80.0, 160.0]:
-		for street_z in [-160.0, 0.0, 160.0]:
+		for street_index in range(3):
+			var street_z: float = [-160.0, 0.0, 160.0][street_index]
 			var sign_z: float = street_z + 9.1
 			poles.append(Transform3D(Basis(), Vector3(road_x + 8.9, 1.32, sign_z)))
 			panels.append(Transform3D(Basis(), Vector3(road_x + 8.9, 2.35, sign_z)))
 			accents.append(Transform3D(Basis(), Vector3(road_x + 8.9, 2.66, sign_z)))
+			_add_roadside_label(district_names[street_index], Vector3(road_x + 8.832, 2.35, sign_z), PI / 2.0)
+			readable_sign_count += 1
 	_add_mesh_multimesh("Roadside_Sign_Poles", pole_mesh, pole_material, poles)
 	_add_mesh_multimesh("Roadside_Direction_Boards", sign_mesh, sign_material, panels)
 	_add_mesh_multimesh("Roadside_Sign_Accent_Strips", accent_mesh, accent_material, accents)
@@ -577,7 +588,24 @@ func _build_roadside_signage() -> void:
 				reflectors.append(Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(road_x + 2.1, 0.115, float(z))))
 				reflectors.append(Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(road_x - 2.1, 0.115, float(z))))
 	_add_mesh_multimesh("Reflective_Road_Studs", reflector_mesh, reflector_material, reflectors)
-	print("Roadside realism: 24 directional signboards and %d reflective lane studs instanced" % reflectors.size())
+	print("Roadside realism: 24 directional signboards, %d readable direction labels and %d reflective lane studs instanced" % [readable_sign_count, reflectors.size()])
+
+
+func _add_roadside_label(label_text: String, label_position: Vector3, facing_y: float) -> void:
+	var sign_label := Label3D.new()
+	sign_label.name = "Road_Direction_Label"
+	sign_label.text = label_text
+	sign_label.position = label_position
+	sign_label.rotation.y = facing_y
+	sign_label.font_size = 48
+	sign_label.pixel_size = 0.0045
+	sign_label.outline_size = 7
+	sign_label.modulate = Color(0.96, 0.98, 0.94)
+	sign_label.outline_modulate = Color(0.008, 0.025, 0.04, 1.0)
+	sign_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sign_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	add_child(sign_label)
+
 
 func _build_city_details() -> void:
 	# Sidewalks and pedestrian markings around the main avenue.
