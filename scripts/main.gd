@@ -372,6 +372,26 @@ func _update_day_night_cycle(delta: float) -> void:
 	sun_light.light_energy = lerpf(0.015, 1.25, daylight)
 	sun_light.light_color = Color(0.43, 0.52, 0.78).lerp(Color(1.0, 0.94, 0.82), daylight).lerp(Color(1.0, 0.48, 0.24), horizon_warmth * 0.55)
 	sun_light.rotation_degrees = Vector3(-10.0 - sun_height * 65.0, -32.0, 0.0)
+	# Keep the selected weather visible while the sun and sky continue their day-night animation.
+	match weather_mode:
+		1:
+			sky_material_resource.sky_top_color = sky_material_resource.sky_top_color.lerp(Color(0.34, 0.39, 0.46), 0.42)
+			sky_material_resource.sky_horizon_color = sky_material_resource.sky_horizon_color.lerp(Color(0.62, 0.66, 0.69), 0.36)
+			sun_light.light_energy *= 0.72
+		2:
+			sky_material_resource.sky_top_color = sky_material_resource.sky_top_color.lerp(Color(0.14, 0.2, 0.28), 0.58)
+			sky_material_resource.sky_horizon_color = sky_material_resource.sky_horizon_color.lerp(Color(0.42, 0.49, 0.56), 0.52)
+			sun_light.light_energy *= 0.56
+		3:
+			sky_material_resource.sky_top_color = sky_material_resource.sky_top_color.lerp(Color(0.52, 0.56, 0.58), 0.72)
+			sky_material_resource.sky_horizon_color = sky_material_resource.sky_horizon_color.lerp(Color(0.67, 0.7, 0.7), 0.72)
+			sun_light.light_energy *= 0.42
+		4:
+			sky_material_resource.sky_top_color = sky_material_resource.sky_top_color.lerp(Color(0.11, 0.15, 0.21), 0.68)
+			sky_material_resource.sky_horizon_color = sky_material_resource.sky_horizon_color.lerp(Color(0.35, 0.41, 0.48), 0.62)
+			sun_light.light_energy *= 0.38
+	if weather_mode != 0:
+		environment_resource.fog_density = weather_fog_base
 
 func _build_street_furniture() -> void:
 	# Repeated street furniture is instanced to add lived-in detail without a node per prop.
