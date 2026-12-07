@@ -154,6 +154,27 @@ func _build_vehicle() -> void:
 
 	_build_cockpit()
 	_build_brake_lamps()
+	_load_imported_vehicle()
+
+func _load_imported_vehicle() -> void:
+	const MODEL_PATH := "res://assets/vehicles/spectral_gt_rs_game_ready.glb"
+	if not ResourceLoader.exists(MODEL_PATH):
+		return
+	var packed_scene := load(MODEL_PATH) as PackedScene
+	if packed_scene == null:
+		push_warning("Imported vehicle asset could not be loaded; using the built-in fallback car.")
+		return
+	var imported_vehicle := packed_scene.instantiate() as Node3D
+	if imported_vehicle == null:
+		push_warning("Imported vehicle root is not Node3D; using the built-in fallback car.")
+		return
+	for fallback_part in visual_root.get_children():
+		fallback_part.visible = false
+	imported_vehicle.name = "CC0_Realistic_Vehicle"
+	# Source model faces +X; the game road direction is -Z.
+	imported_vehicle.rotation.y = PI / 2.0
+	imported_vehicle.position.y = 0.21
+	visual_root.add_child(imported_vehicle)
 
 func _build_cockpit() -> void:
 	# Dark cabin surfaces and restrained emissive details make the interior camera useful.
