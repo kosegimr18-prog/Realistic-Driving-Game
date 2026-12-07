@@ -196,6 +196,7 @@ jobs:
           grep -F "Dynamic day-night cycle: animated sky, ambient light, fog and sun over 12 minutes" runtime-check.log
           grep -F "Weather system: GPU rain particles and wet-road grip response" runtime-check.log
           grep -F "Vehicle damage system: impact-based condition, reduced engine power, braking and tyre grip" runtime-check.log
+          grep -F "Repair service: dealership proximity check, stationary-only repair and full condition restore" runtime-check.log
 
       - name: Export debug APK
         run: |
