@@ -280,7 +280,7 @@ func _build_traffic() -> void:
 		Color(0.12, 0.22, 0.28), Color(0.72, 0.58, 0.18),
 		Color(0.16, 0.38, 0.22), Color(0.24, 0.24, 0.28)
 	]
- 	for i in range(6):
+	for i in range(6):
 		var vehicle := Node3D.new()
 		vehicle.name = "TrafficVehicle_%02d" % i
 		if traffic_scene != null:
@@ -291,8 +291,8 @@ func _build_traffic() -> void:
 				imported_traffic.position.y = 0.21
 				_disable_city_collisions(imported_traffic)
 				vehicle.add_child(imported_traffic)
-		if traffic_scene == null:
-				var body := MeshInstance3D.new()
+		if vehicle.get_child_count() == 0:
+			var body := MeshInstance3D.new()
 			var body_mesh := BoxMesh.new()
 			body_mesh.size = Vector3(1.8, 0.68, 3.8)
 			body.mesh = body_mesh
@@ -341,7 +341,7 @@ func _build_traffic() -> void:
 				lamp.material_override = headlights
 				vehicle.add_child(lamp)
 
-		# Traffic remains visible and can be sensed, but never forms an invisible road-blocking wall.
+		# Traffic stays detectable without forming an invisible road-blocking wall.
 		var traffic_body := Area3D.new()
 		traffic_body.collision_layer = 2
 		traffic_body.collision_mask = 1
