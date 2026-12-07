@@ -61,6 +61,12 @@ jobs:
           curl -fL --retry 3 --retry-delay 2 "https://cdn.mint.gg/owned-artifacts/7fb990653cda8d88b941cb30e03141b28e8fd1c90cceb10ab01399bfac90972a" -o assets/city/apartment_tower_block.glb
           curl -fL --retry 3 --retry-delay 2 "https://cdn.mint.gg/owned-artifacts/b038f6909c7d0a9c761937167ff3cd48758f686fc6b5ae8f3b20be8856f6ca85" -o assets/city/modern_gas_station.glb
           curl -fL --retry 3 --retry-delay 2 "https://cdn.mint.gg/owned-artifacts/006010616a753da774713f7eb674444193e9a8c7caa1f1e561b938ae40f63917" -o assets/city/car_dealership_showroom.glb
+          curl -fL --retry 3 --retry-delay 2 "https://cdn.mint.gg/owned-artifacts/eef9281e7e39167a71e2ccb278e1df66bef1e06829ed2caf27d2c82d9e58a0d1" -o assets/city/egyptian_apartment_building.glb
+          curl -fL --retry 3 --retry-delay 2 "https://cdn.mint.gg/owned-artifacts/363e1e8c48d09778cee499dae2d11ae8fdc60d5b6809d224cdaa316b1ff90a38" -o assets/city/middle_eastern_bazaar_street.glb
+          curl -fL --retry 3 --retry-delay 2 "https://cdn.mint.gg/owned-artifacts/6023ae2d514a445951aad8bdb6e796e9c606302a8f38ab305e0a274d6867666a" -o assets/city/modern_apartment_building.glb
+          curl -fL --retry 3 --retry-delay 2 "https://cdn.mint.gg/owned-artifacts/3094f93bea5b77c8ff2e29b1de8067310a795b3e6d4f00b5cfbdd3475c5809e5" -o assets/city/modern_commercial_building.glb
+          curl -fL --retry 3 --retry-delay 2 "https://cdn.mint.gg/owned-artifacts/ef94b0faf68e7a6731f38661742dc35e799a0c094cc56aedbcc08c2c6f6abc6d" -o assets/city/concrete_parking_garage.glb
+          curl -fL --retry 3 --retry-delay 2 "https://cdn.mint.gg/owned-artifacts/2b28172ac403cd6c13037aaec48542c3bdfae82b74405806fd66bc53c8f46eb1" -o assets/city/convenience_store_building.glb
           for model in assets/city/*.glb; do test -s "$model"; done
           du -h assets/city/*.glb
       - name: Set up Node.js for GLB optimization
