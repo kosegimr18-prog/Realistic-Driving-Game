@@ -994,7 +994,7 @@ func _refuel_vehicle() -> void:
 	var station_distance := car.global_position.distance_to(Vector3(200.0, car.global_position.y, 0.0))
 	if station_distance > 20.0 or absf(float(car.get("speed"))) >= 1.0:
 		return
-	car.set("fuel_liters", float(car.get("FUEL_CAPACITY")))
+	car.set("fuel_liters", 55.0)
 	print("Vehicle refuelled at gas station: tank restored to 55L")
 
 func _repair_vehicle() -> void:
