@@ -38,6 +38,7 @@ var traffic_current_speeds: Array[float] = []
 var traffic_moves_x: Array[bool] = []
 var city_model_count := 0
 var traffic_model_count := 0
+var traffic_model_type_count := 0
 var city_model_scenes: Dictionary = {}
 var asphalt_material: StandardMaterial3D
 var environment_resource: Environment
@@ -958,7 +959,22 @@ func _set_traffic_lamp_state(red_lamps: Array[MeshInstance3D], amber_lamps: Arra
 		lamp.visible = state == 2
 
 func _build_traffic() -> void:
-	var traffic_scene := load("res://assets/vehicles/spectral_gt_rs_game_ready.glb") as PackedScene
+ 	var fallback_traffic_scene := load("res://assets/vehicles/spectral_gt_rs_game_ready.glb") as PackedScene
+	var traffic_model_paths: Array[String] = [
+		"res://assets/vehicles/1990s_family_sedan.glb",
+		"res://assets/vehicles/black_crossover_suv.glb",
+		"res://assets/vehicles/silver_sedan_car.glb",
+		"res://assets/vehicles/white_taxi_sedan.glb",
+		"res://assets/vehicles/white_delivery_van.glb",
+		"res://assets/vehicles/white_crossover_suv.glb",
+		"res://assets/vehicles/blue_pickup_truck.glb"
+	]
+	var traffic_scenes: Array[PackedScene] = []
+	for model_path in traffic_model_paths:
+		var model_scene := load(model_path) as PackedScene
+		if model_scene != null:
+			traffic_scenes.append(model_scene)
+	traffic_model_type_count = traffic_scenes.size()
 	var paint_colors: Array[Color] = [
 		Color(0.72, 0.12, 0.08), Color(0.82, 0.82, 0.78),
 		Color(0.12, 0.22, 0.28), Color(0.72, 0.58, 0.18),
@@ -973,12 +989,15 @@ func _build_traffic() -> void:
 		var oncoming: bool = i % 2 == 0
 		var vehicle := Node3D.new()
 		vehicle.name = "TrafficVehicle_%02d" % i
-		if traffic_scene != null:
-			var imported_traffic := traffic_scene.instantiate() as Node3D
+ 		var selected_scene: PackedScene = traffic_scenes[i % traffic_scenes.size()] if not traffic_scenes.is_empty() else fallback_traffic_scene
+		if selected_scene != null:
+			var imported_traffic := selected_scene.instantiate() as Node3D
 			if imported_traffic != null:
-				imported_traffic.name = "CC0_Traffic_Car"
-				imported_traffic.rotation.y = 0.0 if is_east_west else PI / 2.0
-				imported_traffic.position.y = 0.21
+				imported_traffic.name = "CC0_Traffic_Model_%02d" % (i % maxi(traffic_model_type_count, 1))
+				# Mint traffic models face local -Z; align their long axis with the active road.
+				imported_traffic.rotation.y = -PI / 2.0 if not traffic_scenes.is_empty() and is_east_west else 0.0 if not traffic_scenes.is_empty() else (0.0 if is_east_west else PI / 2.0)
+				imported_traffic.scale = Vector3.ONE * 2.35 if not traffic_scenes.is_empty() else Vector3.ONE
+				imported_traffic.position.y = 0.12 if not traffic_scenes.is_empty() else 0.21
 				_disable_city_collisions(imported_traffic)
 				vehicle.add_child(imported_traffic)
 				traffic_model_count += 1
@@ -1057,6 +1076,7 @@ func _build_traffic() -> void:
 		traffic_current_speeds.append(signed_speed)
 		traffic_moves_x.append(is_east_west)
 	print("Loaded detailed CC0 traffic vehicles: ", traffic_model_count, " / ", traffic_cars.size())
+	print("Traffic variety: ", traffic_model_type_count, " distinct CC0 vehicle models across ", traffic_cars.size(), " active traffic cars")
 	print("Configured traffic routes: north-south and east-west")
 
 func _update_traffic(delta: float) -> void:
