@@ -66,6 +66,7 @@ func _ready() -> void:
 	_validate_ackermann_geometry()
 	_validate_steering_response()
 	_validate_wheel_kinematics()
+	_validate_combined_tyre_grip()
 	_validate_anti_roll_response()
 	print("Steering response: rate-limited steering input with smooth return to center")
 	print("Suspension anti-roll response: axle-coupled spring travel reduces left/right body roll")
@@ -163,8 +164,11 @@ func _physics_process(delta: float) -> void:
 	var load_transfer: float = mass_kg * longitudinal_acceleration_for_load * 0.52 / wheelbase
 	var front_normal_load: float = clampf(static_front_load - load_transfer, static_front_load * 0.55, static_front_load * 1.45)
 	var rear_normal_load: float = clampf(static_rear_load + load_transfer, static_rear_load * 0.55, static_rear_load * 1.45)
-	var front_lateral_force: float = clampf(-front_slip_angle * front_cornering_stiffness * tyre_force_ramp, -front_mu * front_normal_load, front_mu * front_normal_load)
-	var rear_lateral_force: float = clampf(-rear_slip_angle * rear_cornering_stiffness * tyre_force_ramp, -rear_mu * rear_normal_load, rear_mu * rear_normal_load)
+	# Braking/acceleration and cornering share the same tyre friction budget.
+	var front_lateral_limit := _calculate_lateral_grip_limit(front_mu, front_normal_load, longitudinal_acceleration_for_load)
+	var rear_lateral_limit := _calculate_lateral_grip_limit(rear_mu, rear_normal_load, longitudinal_acceleration_for_load)
+	var front_lateral_force: float = clampf(-front_slip_angle * front_cornering_stiffness * tyre_force_ramp, -front_lateral_limit, front_lateral_limit)
+	var rear_lateral_force: float = clampf(-rear_slip_angle * rear_cornering_stiffness * tyre_force_ramp, -rear_lateral_limit, rear_lateral_limit)
 	var lateral_acceleration_from_tyres: float = (front_lateral_force + rear_lateral_force) / mass_kg
 	var yaw_acceleration_from_tyres: float = (front_lateral_force * cg_to_front_axle - rear_lateral_force * cg_to_rear_axle) / yaw_inertia
 	local_velocity.x += lateral_acceleration_from_tyres * delta
@@ -288,6 +292,22 @@ func _physics_process(delta: float) -> void:
 
 func _calculate_individual_wheel_speed(longitudinal_speed: float, yaw_rate: float, lateral_offset: float) -> float:
 	return longitudinal_speed + yaw_rate * lateral_offset
+
+func _calculate_lateral_grip_limit(mu: float, normal_load: float, longitudinal_acceleration: float) -> float:
+	var safe_mu := maxf(mu, 0.05)
+	var longitudinal_utilization := clampf(absf(longitudinal_acceleration) / (safe_mu * 9.81), 0.0, 0.95)
+	return maxf(normal_load, 0.0) * safe_mu * sqrt(1.0 - longitudinal_utilization * longitudinal_utilization)
+
+func _validate_combined_tyre_grip() -> void:
+	const TEST_MU := 1.0
+	const TEST_LOAD := 4000.0
+	var full_lateral_capacity := _calculate_lateral_grip_limit(TEST_MU, TEST_LOAD, 0.0)
+	var combined_capacity := _calculate_lateral_grip_limit(TEST_MU, TEST_LOAD, TEST_MU * 9.81 * 0.8)
+	var heavy_braking_capacity := _calculate_lateral_grip_limit(TEST_MU, TEST_LOAD, TEST_MU * 9.81 * 0.95)
+	if not is_equal_approx(full_lateral_capacity, TEST_LOAD) or combined_capacity >= full_lateral_capacity or heavy_braking_capacity >= combined_capacity or heavy_braking_capacity <= 0.0:
+		push_error("Combined tyre grip test failed: longitudinal demand did not progressively reduce lateral grip")
+	else:
+		print("Combined tyre grip test passed: acceleration/braking demand progressively shares the tyre friction budget")
 
 func _validate_wheel_kinematics() -> void:
 	const TEST_YAW_RATE := 0.4
