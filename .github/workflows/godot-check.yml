@@ -53,3 +53,7 @@ jobs:
             echo "Godot reported errors while running the main scene."
             exit 1
           fi
+          if ! grep -F "Loaded CC0 vehicle model: res://assets/vehicles/spectral_gt_rs_game_ready.glb" runtime-check.log; then
+            echo "The pinned CC0 vehicle model did not activate in the main scene."
+            exit 1
+          fi
