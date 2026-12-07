@@ -494,15 +494,16 @@ func _update_traffic(delta: float) -> void:
 		var target_speed: float = base_speed
 		var stop_line: float = -8.0 if base_speed > 0.0 else 8.0
 		if not traffic_ns_green:
-			var stopping_distance: float = stop_line - vehicle.position.z if base_speed > 0.0 else vehicle.position.z - stop_line
-			if stopping_distance <= 0.0:
-				vehicle.position.z = stop_line
-				target_speed = 0.0
-			else:
-				# Gradual braking follows a stopping-distance curve instead of snapping to a halt.
-				var safe_speed: float = sqrt(2.0 * 7.0 * stopping_distance)
-				var limited_speed: float = min(absf(base_speed), safe_speed)
-				target_speed = limited_speed if base_speed > 0.0 else -limited_speed
+			var has_passed_stop_line: bool = vehicle.position.z > stop_line if base_speed > 0.0 else vehicle.position.z < stop_line
+			if not has_passed_stop_line:
+				var stopping_distance: float = stop_line - vehicle.position.z if base_speed > 0.0 else vehicle.position.z - stop_line
+				if stopping_distance <= 0.0:
+					target_speed = 0.0
+				else:
+					# Gradual braking follows a stopping-distance curve instead of snapping to a halt.
+					var safe_speed: float = sqrt(2.0 * 7.0 * stopping_distance)
+					var limited_speed: float = min(absf(base_speed), safe_speed)
+					target_speed = limited_speed if base_speed > 0.0 else -limited_speed
 		var rate: float = 7.5 if absf(target_speed) < absf(traffic_current_speeds[i]) else 3.2
 		traffic_current_speeds[i] = move_toward(traffic_current_speeds[i], target_speed, rate * delta)
 		var previous_z: float = vehicle.position.z
