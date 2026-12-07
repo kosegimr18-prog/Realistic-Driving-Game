@@ -1519,17 +1519,17 @@ func _build_car() -> void:
 
 func _calculate_chase_look_ahead(speed_value: float) -> float:
 	var speed_kmh := absf(speed_value) * 3.6
-	return lerpf(0.0, 7.0, clampf(speed_kmh / 140.0, 0.0, 1.0))
+	return signf(speed_value) * lerpf(0.0, 7.0, clampf(speed_kmh / 140.0, 0.0, 1.0))
 
 func _validate_chase_look_ahead() -> void:
 	var stopped_look := _calculate_chase_look_ahead(0.0)
 	var city_look := _calculate_chase_look_ahead(13.9)
 	var highway_look := _calculate_chase_look_ahead(38.9)
 	var capped_look := _calculate_chase_look_ahead(-70.0)
-	if absf(stopped_look) > 0.001 or city_look <= stopped_look or highway_look <= city_look or absf(capped_look - 7.0) > 0.01:
+	if absf(stopped_look) > 0.001 or city_look <= stopped_look or highway_look <= city_look or absf(capped_look + 7.0) > 0.01:
 		push_error("Chase camera look-ahead test failed: focus distance must increase smoothly with speed and remain capped")
 	else:
-		print("Chase camera look-ahead test passed: rear view focuses farther along the travel direction as speed rises")
+		print("Chase camera look-ahead test passed: chase view focuses along forward or reverse travel direction as speed rises")
 
 func _calculate_speed_camera_fov(speed_value: float) -> float:
 	var speed_kmh := absf(speed_value) * 3.6
