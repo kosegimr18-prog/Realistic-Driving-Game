@@ -159,6 +159,10 @@ jobs:
             echo "Ackermann inner/outer wheel angle test failed."
             exit 1
           fi
+          if ! grep -F "Chassis response: suspension-driven body heave, pitch and roll" runtime-check.log; then
+            echo "Suspension-driven chassis response did not initialize."
+            exit 1
+          fi
           if ! grep -F "Loaded CC0 city models: 30" runtime-check.log; then
             echo "The expected CC0 city models did not all load in the main scene."
             exit 1
