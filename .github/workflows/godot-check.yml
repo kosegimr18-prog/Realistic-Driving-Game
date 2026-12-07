@@ -187,3 +187,7 @@ jobs:
             echo "The dynamic day-night lighting cycle did not initialize."
             exit 1
           fi
+          if ! grep -F "Weather system: GPU rain particles and wet-road grip response" runtime-check.log; then
+            echo "The rain weather system did not initialize."
+            exit 1
+          fi
