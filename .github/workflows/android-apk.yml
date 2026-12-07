@@ -199,6 +199,10 @@ jobs:
             echo "Combined longitudinal/lateral tyre grip validation failed."
             exit 1
           fi
+          if ! grep -F "Fuel consumption test passed: one centralized distance/load calculation covers idle, forward and reverse driving" runtime-check.log; then
+            echo "Centralized fuel consumption validation failed."
+            exit 1
+          fi
           if ! grep -F "Drift yaw recovery test passed: handbrake rear-grip loss allows rotation and restored grip progressively settles yaw" runtime-check.log; then
             echo "Drift yaw recovery validation failed."
             exit 1
