@@ -93,37 +93,72 @@ func _build_environment() -> void:
 
 
 func _build_city_details() -> void:
-	# Raised sidewalks and curbs frame the main boulevard.
+	# Repeated city details use MultiMesh to keep draw calls low on Android.
 	for side in [-1, 1]:
 		_make_box(Vector3(float(side) * 7.35, 0.12, 0), Vector3(1.45, 0.24, 500), Color(0.34, 0.35, 0.36), true)
 		_make_box(Vector3(float(side) * 6.55, 0.11, 0), Vector3(0.18, 0.22, 500), Color(0.62, 0.63, 0.61), true)
-		# Short sidewalk joints add scale and rhythm without heavy geometry.
-		for z in range(-245, 250, 5):
-			_make_box(Vector3(float(side) * 7.35, 0.245, float(z)), Vector3(1.38, 0.018, 0.045), Color(0.24, 0.25, 0.26), false)
 
-	# Zebra crossings at regular intervals make the boulevard read as a city street.
+	var joint_transforms: Array[Transform3D] = []
+	for z in range(-245, 250, 5):
+		for side in [-1, 1]:
+			joint_transforms.append(Transform3D(Basis(), Vector3(float(side) * 7.35, 0.245, float(z))))
+	_add_box_multimesh("Sidewalk_Joints", Vector3(1.38, 0.018, 0.045), Color(0.24, 0.25, 0.26), joint_transforms)
+
+	var crossing_transforms: Array[Transform3D] = []
+	var stopline_transforms: Array[Transform3D] = []
 	for crossing_z in [-190, -110, -30, 50, 130, 210]:
 		for stripe in range(12):
 			var stripe_x := -5.35 + float(stripe) * 0.97
-			_make_box(Vector3(stripe_x, 0.075, float(crossing_z)), Vector3(0.56, 0.025, 3.8), Color(0.84, 0.85, 0.82), false)
-		# Stop line before each crossing.
-		_make_box(Vector3(0, 0.078, float(crossing_z) - 3.0), Vector3(11.2, 0.025, 0.16), Color(0.92, 0.88, 0.7), false)
+			crossing_transforms.append(Transform3D(Basis(), Vector3(stripe_x, 0.075, float(crossing_z))))
+		stopline_transforms.append(Transform3D(Basis(), Vector3(0, 0.078, float(crossing_z) - 3.0)))
+	_add_box_multimesh("Zebra_Crossings", Vector3(0.56, 0.025, 3.8), Color(0.84, 0.85, 0.82), crossing_transforms)
+	_add_box_multimesh("Crossing_Stop_Lines", Vector3(11.2, 0.025, 0.16), Color(0.92, 0.88, 0.7), stopline_transforms)
 
-	# Lit facade windows on the road-facing sides of the blockout buildings.
+	var cool_windows: Array[Transform3D] = []
+	var warm_windows: Array[Transform3D] = []
+	var shopfronts: Array[Transform3D] = []
+	var shop_signs: Array[Transform3D] = []
 	for i in range(52):
 		var z := -245.0 + float(i) * 9.5
-		var height := 5.0 + float((i * 7 + 3) % 8)
 		for side in [-1, 1]:
-			var window_mat := Color(0.24, 0.39, 0.48) if i % 4 != 0 else Color(0.78, 0.66, 0.39)
+			var height := 5.0 + float((i * 7 + side * 3) % 8)
 			for floor_index in range(1, 5):
 				var window_y := 1.25 + float(floor_index) * 2.0
 				if window_y < height - 0.35:
 					for bay in [-1, 0, 1]:
 						var window_z := z + float(bay) * 1.75
-						_make_box(Vector3(float(side) * 12.07, window_y, window_z), Vector3(0.045, 0.92, 1.12), window_mat, false)
-			# Ground-floor shopfronts and darker door recesses.
-			_make_box(Vector3(float(side) * 12.075, 1.05, z), Vector3(0.05, 1.75, 2.7), Color(0.055, 0.085, 0.095), false)
-			_make_box(Vector3(float(side) * 12.04, 2.02, z), Vector3(0.07, 0.12, 2.85), Color(0.76, 0.56, 0.24), false)
+						var window_transform := Transform3D(Basis(), Vector3(float(side) * 12.07, window_y, window_z))
+						if i % 4 == 0:
+							warm_windows.append(window_transform)
+						else:
+							cool_windows.append(window_transform)
+			shopfronts.append(Transform3D(Basis(), Vector3(float(side) * 12.075, 1.05, z)))
+			shop_signs.append(Transform3D(Basis(), Vector3(float(side) * 12.04, 2.02, z)))
+
+	_add_box_multimesh("Cool_Facade_Windows", Vector3(0.045, 0.92, 1.12), Color(0.24, 0.39, 0.48), cool_windows)
+	_add_box_multimesh("Warm_Facade_Windows", Vector3(0.045, 0.92, 1.12), Color(0.78, 0.66, 0.39), warm_windows)
+	_add_box_multimesh("Shopfront_Glass", Vector3(0.05, 1.75, 2.7), Color(0.055, 0.085, 0.095), shopfronts)
+	_add_box_multimesh("Shop_Sign_Bands", Vector3(0.07, 0.12, 2.85), Color(0.76, 0.56, 0.24), shop_signs)
+
+func _add_box_multimesh(node_name: String, box_size: Vector3, color: Color, transforms: Array[Transform3D]) -> void:
+	if transforms.is_empty():
+		return
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	var box_mesh := BoxMesh.new()
+	box_mesh.size = box_size
+	multi.mesh = box_mesh
+	multi.instance_count = transforms.size()
+	for i in range(transforms.size()):
+		multi.set_instance_transform(i, transforms[i])
+	var multi_instance := MultiMeshInstance3D.new()
+	multi_instance.name = node_name
+	multi_instance.multimesh = multi
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.72
+	multi_instance.material_override = material
+	add_child(multi_instance)
 
 func _build_traffic() -> void:
 	var paint_colors: Array[Color] = [
