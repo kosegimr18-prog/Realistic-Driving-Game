@@ -9,6 +9,8 @@ var camera_button: Button
 var speed_label: Label
 var damage_label: Label
 var repair_button: Button
+var fuel_label: Label
+var refuel_button: Button
 var traffic_cars: Array[Node3D] = []
 var traffic_speeds: Array[float] = []
 var traffic_current_speeds: Array[float] = []
@@ -65,6 +67,7 @@ func _ready() -> void:
 	_build_hud()
 	print("Vehicle damage system: impact-based condition, reduced engine power, braking and tyre grip")
 	print("Repair service: dealership proximity check, stationary-only repair and full condition restore")
+	print("Fuel station service: nearby stationary refuelling with 55L tank restoration")
 
 func _process(delta: float) -> void:
 	_update_day_night_cycle(delta)
@@ -106,6 +109,14 @@ func _process(delta: float) -> void:
 			var stopped_for_service := absf(float(car.get("speed"))) < 1.0
 			repair_button.visible = service_distance <= 18.0 and stopped_for_service
 			repair_button.disabled = float(car.get("vehicle_damage")) <= 0.01
+		if is_instance_valid(fuel_label):
+			var fuel_value := float(car.get("fuel_liters"))
+			fuel_label.text = "FUEL  %02d / 55 L" % int(ceil(fuel_value))
+			fuel_label.add_theme_color_override("font_color", Color(0.35, 0.95, 0.55) if fuel_value > 12.0 else Color(1.0, 0.55, 0.22) if fuel_value > 3.0 else Color(1.0, 0.25, 0.2))
+		if is_instance_valid(refuel_button):
+			var station_distance := car.global_position.distance_to(Vector3(200.0, car.global_position.y, 0.0))
+			refuel_button.visible = station_distance <= 20.0 and absf(float(car.get("speed"))) < 1.0
+			refuel_button.disabled = float(car.get("fuel_liters")) >= 54.99
 
 func _setup_input() -> void:
 	_add_key("accelerate", KEY_W)
@@ -935,6 +946,12 @@ func _build_hud() -> void:
 	damage_label.add_theme_font_size_override("font_size", 17)
 	damage_label.add_theme_color_override("font_color", Color(0.35, 0.95, 0.55))
 	layer.add_child(damage_label)
+	fuel_label = Label.new()
+	fuel_label.text = "FUEL  55 / 55 L"
+	fuel_label.position = Vector2(22, 76)
+	fuel_label.add_theme_font_size_override("font_size", 17)
+	fuel_label.add_theme_color_override("font_color", Color(0.35, 0.95, 0.55))
+	layer.add_child(fuel_label)
 
 	_make_touch_button(layer, "◀", Vector2(28, -125), Vector2(82, 82), "steer_left")
 	_make_touch_button(layer, "▶", Vector2(122, -125), Vector2(82, 82), "steer_right")
@@ -960,6 +977,25 @@ func _build_hud() -> void:
 	repair_button.visible = false
 	repair_button.pressed.connect(_repair_vehicle)
 	layer.add_child(repair_button)
+	refuel_button = Button.new()
+	refuel_button.text = "REFUEL"
+	refuel_button.size = Vector2(142, 54)
+	refuel_button.anchor_left = 1.0
+	refuel_button.anchor_right = 1.0
+	refuel_button.position = Vector2(-158, 150)
+	refuel_button.add_theme_font_size_override("font_size", 18)
+	refuel_button.visible = false
+	refuel_button.pressed.connect(_refuel_vehicle)
+	layer.add_child(refuel_button)
+
+func _refuel_vehicle() -> void:
+	if not is_instance_valid(car):
+		return
+	var station_distance := car.global_position.distance_to(Vector3(200.0, car.global_position.y, 0.0))
+	if station_distance > 20.0 or absf(float(car.get("speed"))) >= 1.0:
+		return
+	car.set("fuel_liters", float(car.get("FUEL_CAPACITY")))
+	print("Vehicle refuelled at gas station: tank restored to 55L")
 
 func _repair_vehicle() -> void:
 	if not is_instance_valid(car):
