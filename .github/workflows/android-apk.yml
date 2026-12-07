@@ -175,6 +175,10 @@ jobs:
             echo "The updated suspension load-transfer model did not initialize."
             exit 1
           fi
+          if ! grep -F "Wheel kinematics: per-wheel rotational speed includes cornering yaw velocity" runtime-check.log; then
+            echo "Per-wheel turning speed calculation did not initialize."
+            exit 1
+          fi
           grep -F "Loaded CC0 city models: 30" runtime-check.log
 
       - name: Export debug APK
