@@ -71,17 +71,37 @@ func _build_environment() -> void:
 	var world_env := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
-	env.sky = Sky.new()
-	env.sky.sky_material = ProceduralSkyMaterial.new()
+	var sky := Sky.new()
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.16, 0.31, 0.49)
+	sky_material.sky_horizon_color = Color(0.67, 0.76, 0.82)
+	sky_material.ground_bottom_color = Color(0.19, 0.21, 0.22)
+	sky_material.ground_horizon_color = Color(0.48, 0.51, 0.5)
+	sky_material.sun_angle_max = 18.0
+	sky.sky_material = sky_material
+	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.72
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.0
+	env.tonemap_white = 1.12
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_BG
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.62, 0.69, 0.73)
+	env.fog_density = 0.0018
+	env.fog_sky_affect = 0.42
 	world_env.environment = env
 	add_child(world_env)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48, -28, 0)
-	sun.light_energy = 1.15
+	sun.rotation_degrees = Vector3(-42, -32, 0)
+	sun.light_color = Color(1.0, 0.94, 0.82)
+	sun.light_energy = 1.25
 	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 115.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.shadow_bias = 0.035
+	sun.shadow_normal_bias = 1.2
 	add_child(sun)
 
 	asphalt_material = _create_asphalt_material()
@@ -341,37 +361,83 @@ func _update_traffic(delta: float) -> void:
 			vehicle.position.z = car.global_position.z + randf_range(55.0, 150.0)
 
 func _build_street_props() -> void:
-	for i in range(48):
-		var z := -235.0 + float(i) * 10.0
+	# Instanced geometry keeps repeated city props light enough for Android.
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.14
+	trunk_mesh.bottom_radius = 0.23
+	trunk_mesh.height = 2.8
+	trunk_mesh.radial_segments = 10
+	var bark := StandardMaterial3D.new()
+	bark.albedo_color = Color(0.25, 0.16, 0.10)
+	bark.roughness = 0.95
+	var trunk_transforms: Array[Transform3D] = []
+	var canopy_mesh := SphereMesh.new()
+	canopy_mesh.radius = 1.0
+	canopy_mesh.height = 2.0
+	canopy_mesh.radial_segments = 12
+	canopy_mesh.rings = 6
+	var canopy := StandardMaterial3D.new()
+	canopy.albedo_color = Color(0.12, 0.25, 0.14)
+	canopy.roughness = 0.92
+	var canopy_transforms: Array[Transform3D] = []
+	for i in range(32):
+		var z := -224.0 + float(i) * 14.4
 		for side in [-1, 1]:
-			var x := float(side) * 8.2
-			_make_box(Vector3(x, 2.2, z), Vector3(0.12, 4.4, 0.12), Color(0.2, 0.21, 0.22), false)
-			_make_box(Vector3(x - float(side) * 0.55, 4.35, z), Vector3(1.2, 0.12, 0.12), Color(0.2, 0.21, 0.22), false)
-			_make_box(Vector3(x - float(side) * 1.05, 4.2, z), Vector3(0.5, 0.16, 0.28), Color(0.95, 0.83, 0.55), false)
-	for i in range(40):
-		var z := -235.0 + float(i) * 12.0
+			var x := float(side) * 11.0
+			trunk_transforms.append(Transform3D(Basis(), Vector3(x, 1.4, z)))
+			# Three offset canopy clusters create a fuller silhouette than the old single sphere.
+			canopy_transforms.append(Transform3D(Basis().scaled(Vector3(1.45, 1.35, 1.35)), Vector3(x, 3.35, z)))
+			canopy_transforms.append(Transform3D(Basis().scaled(Vector3(0.95, 0.9, 0.95)), Vector3(x - 0.72, 3.15, z + 0.18)))
+			canopy_transforms.append(Transform3D(Basis().scaled(Vector3(0.92, 0.88, 0.92)), Vector3(x + 0.68, 3.2, z - 0.22)))
+	_add_mesh_multimesh("Street_Tree_Trunks", trunk_mesh, bark, trunk_transforms)
+	_add_mesh_multimesh("Street_Tree_Canopies", canopy_mesh, canopy, canopy_transforms)
+
+	var pole_mesh := CylinderMesh.new()
+	pole_mesh.top_radius = 0.055
+	pole_mesh.bottom_radius = 0.095
+	pole_mesh.height = 5.8
+	pole_mesh.radial_segments = 8
+	var pole_material := StandardMaterial3D.new()
+	pole_material.albedo_color = Color(0.12, 0.14, 0.16)
+	pole_material.metallic = 0.72
+	pole_material.roughness = 0.34
+	var pole_transforms: Array[Transform3D] = []
+	var arm_mesh := BoxMesh.new()
+	arm_mesh.size = Vector3(1.35, 0.09, 0.12)
+	var arm_transforms: Array[Transform3D] = []
+	var lamp_mesh := BoxMesh.new()
+	lamp_mesh.size = Vector3(0.52, 0.12, 0.3)
+	var lamp_material := StandardMaterial3D.new()
+	lamp_material.albedo_color = Color(1.0, 0.82, 0.55)
+	lamp_material.emission_enabled = true
+	lamp_material.emission = Color(1.0, 0.68, 0.32)
+	lamp_material.emission_energy_multiplier = 0.7
+	var lamp_transforms: Array[Transform3D] = []
+	for i in range(20):
+		var z := -220.0 + float(i) * 23.0
 		for side in [-1, 1]:
-			var trunk := MeshInstance3D.new()
-			var trunk_mesh := CylinderMesh.new()
-			trunk_mesh.top_radius = 0.18
-			trunk_mesh.bottom_radius = 0.25
-			trunk_mesh.height = 2.2
-			trunk.mesh = trunk_mesh
-			trunk.position = Vector3(float(side) * 10.5, 1.1, z)
-			var bark := StandardMaterial3D.new()
-			bark.albedo_color = Color(0.28, 0.16, 0.09)
-			trunk.material_override = bark
-			add_child(trunk)
-			var crown := MeshInstance3D.new()
-			var crown_mesh := SphereMesh.new()
-			crown_mesh.radius = 1.15
-			crown_mesh.height = 2.3
-			crown.mesh = crown_mesh
-			crown.position = Vector3(float(side) * 10.5, 2.7, z)
-			var leaves := StandardMaterial3D.new()
-			leaves.albedo_color = Color(0.12, 0.32 + float(i % 3) * 0.035, 0.14)
-			crown.material_override = leaves
-			add_child(crown)
+			var x := float(side) * 9.35
+			pole_transforms.append(Transform3D(Basis(), Vector3(x, 2.9, z)))
+			arm_transforms.append(Transform3D(Basis(Vector3.UP, float(side) * 0.12), Vector3(x - float(side) * 0.58, 5.63, z)))
+			lamp_transforms.append(Transform3D(Basis(), Vector3(x - float(side) * 1.12, 5.55, z)))
+	_add_mesh_multimesh("Street_Lamp_Poles", pole_mesh, pole_material, pole_transforms)
+	_add_mesh_multimesh("Street_Lamp_Arms", arm_mesh, pole_material, arm_transforms)
+	_add_mesh_multimesh("Street_Lamp_Heads", lamp_mesh, lamp_material, lamp_transforms)
+
+func _add_mesh_multimesh(node_name: String, mesh: Mesh, material: Material, transforms: Array[Transform3D]) -> void:
+	if transforms.is_empty():
+		return
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.mesh = mesh
+	multi.instance_count = transforms.size()
+	for i in range(transforms.size()):
+		multi.set_instance_transform(i, transforms[i])
+	var instance := MultiMeshInstance3D.new()
+	instance.name = node_name
+	instance.multimesh = multi
+	instance.material_override = material
+	add_child(instance)
 
 func _create_asphalt_material() -> StandardMaterial3D:
 	var noise := FastNoiseLite.new()
