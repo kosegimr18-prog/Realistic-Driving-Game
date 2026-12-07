@@ -20,4 +20,19 @@
 - Changes: used as an in-game looping engine layer; playback pitch and volume are adjusted according to vehicle speed and throttle.
 - Build integration: GitHub Actions downloads the original OGG file into `assets/audio/` before Godot imports and exports the project.
 
+## City architecture models
+
+All six city models below are published by Mint as GLB files under CC0 1.0 Universal. The license permits commercial use, modification and redistribution without attribution. GitHub Actions downloads the original files from their published asset URLs before importing the Godot project.
+
+| In-game asset | Source page | License |
+|---|---|---|
+| Middle Eastern Town Building | https://mint.gg/free-3d-models/middle-eastern-town-building | CC0 1.0 |
+| Glass Office Building | https://mint.gg/free-3d-models/glass-office-building | CC0 1.0 |
+| Glass Skyscraper Tower | https://mint.gg/free-3d-models/glass-skyscraper-tower | CC0 1.0 |
+| Apartment Tower Block | https://mint.gg/free-3d-models/apartment-tower-block | CC0 1.0 |
+| Modern Gas Station | https://mint.gg/free-3d-models/modern-gas-station | CC0 1.0 |
+| Car Dealership Showroom | https://mint.gg/free-3d-models/car-dealership-showroom | CC0 1.0 |
+
+The source pages publish embedded textures with the GLB models and explicitly state that the mesh and textures are covered by CC0 1.0. The project scales the models uniformly for use as city buildings and roadside landmarks.
+
 The binary assets are fetched during CI rather than committed to this repository. If you open the project outside CI without downloading these assets, the built-in fallback car remains available and the game runs without the recorded engine audio.
