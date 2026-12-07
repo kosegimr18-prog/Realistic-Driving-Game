@@ -14,6 +14,8 @@ var refuel_button: Button
 var paint_button: Button
 var quality_button: Button
 var weather_button: Button
+var settings_button: Button
+var settings_open := false
 var quality_level := 2
 var weather_mode := 0
 var weather_label_names: Array[String] = ["SUNNY", "CLOUDY", "RAIN", "FOG", "STORM"]
@@ -85,6 +87,7 @@ func _ready() -> void:
 	_apply_graphics_quality()
 	print("Weather system: selectable sunny, cloudy, rain, fog and storm presets")
 	print("Graphics settings: four runtime quality presets with shadow, fog and particle scaling")
+	print("Settings panel: weather and graphics controls available from the HUD")
 	print("Dynamic day-night cycle: animated sky, ambient light, fog and sun over 12 minutes")
 	_build_traffic_signals()
 	_build_pedestrians()
@@ -311,6 +314,16 @@ func _apply_weather_mode() -> void:
 	if is_instance_valid(car):
 		car.set("grip", 8.5 if not weather_is_raining else 5.9 if weather_mode == 4 else 6.2)
 		car.set("handbrake_grip", 1.8 if not weather_is_raining else 1.25 if weather_mode == 4 else 1.35)
+
+func _toggle_settings_panel() -> void:
+	settings_open = not settings_open
+	if is_instance_valid(weather_button):
+		weather_button.visible = settings_open
+	if is_instance_valid(quality_button):
+		quality_button.visible = settings_open
+	if is_instance_valid(settings_button):
+		settings_button.text = "CLOSE" if settings_open else "SETTINGS"
+	print("Settings panel: ", "opened" if settings_open else "closed")
 
 func _cycle_weather_mode() -> void:
 	weather_mode = (weather_mode + 1) % weather_label_names.size()
@@ -1159,22 +1172,34 @@ func _build_hud() -> void:
 	camera_button.pressed.connect(_toggle_camera)
 	layer.add_child(camera_button)
 	weather_button = Button.new()
+	settings_button = Button.new()
+	settings_button.text = "SETTINGS"
+	settings_button.size = Vector2(142, 48)
+	settings_button.anchor_left = 1.0
+	settings_button.anchor_right = 1.0
+	settings_button.position = Vector2(-148, 82)
+	settings_button.add_theme_font_size_override("font_size", 14)
+	settings_button.pressed.connect(_toggle_settings_panel)
+	layer.add_child(settings_button)
+	weather_button = Button.new()
 	weather_button.text = "WEATHER: " + weather_label_names[weather_mode]
-	weather_button.size = Vector2(142, 48)
+	weather_button.size = Vector2(154, 48)
 	weather_button.anchor_left = 1.0
 	weather_button.anchor_right = 1.0
-	weather_button.position = Vector2(-304, 24)
+	weather_button.position = Vector2(-314, 82)
 	weather_button.add_theme_font_size_override("font_size", 14)
 	weather_button.pressed.connect(_cycle_weather_mode)
+	weather_button.visible = false
 	layer.add_child(weather_button)
 	quality_button = Button.new()
 	quality_button.text = "QUALITY: " + ["LOW", "MEDIUM", "HIGH", "ULTRA"][quality_level]
-	quality_button.size = Vector2(142, 48)
+	quality_button.size = Vector2(154, 48)
 	quality_button.anchor_left = 1.0
 	quality_button.anchor_right = 1.0
-	quality_button.position = Vector2(-304, 82)
+	quality_button.position = Vector2(-314, 140)
 	quality_button.add_theme_font_size_override("font_size", 14)
 	quality_button.pressed.connect(_cycle_graphics_quality)
+	quality_button.visible = false
 	layer.add_child(quality_button)
 	repair_button = Button.new()
 	repair_button.text = "REPAIR"
