@@ -718,6 +718,18 @@ func _build_city_details() -> void:
 			crossing_transforms.append(Transform3D(Basis(), Vector3(-5.35 + float(stripe) * 0.97, 0.075, float(crossing_z))))
 	_add_box_multimesh("Main_Avenue_Zebra_Crossings", Vector3(0.56, 0.025, 3.8), Color(0.84, 0.85, 0.82), crossing_transforms)
 
+	# Accessible curb cuts align with every main-avenue zebra crossing.
+	var ramp_transforms: Array[Transform3D] = []
+	var tactile_transforms: Array[Transform3D] = []
+	for crossing_z in [-190.0, -110.0, -30.0, 50.0, 130.0, 210.0]:
+		for side in [-1.0, 1.0]:
+			ramp_transforms.append(Transform3D(Basis(Vector3.BACK, side * 0.10), Vector3(side * 7.35, 0.18, crossing_z)))
+			for stud in range(8):
+				tactile_transforms.append(Transform3D(Basis(), Vector3(side * 8.0, 0.27, crossing_z - 1.45 + float(stud) * 0.42)))
+	_add_box_multimesh("Accessible_Crossing_Curb_Ramps", Vector3(1.45, 0.07, 3.8), Color(0.48, 0.49, 0.48), ramp_transforms)
+	_add_box_multimesh("Accessible_Crossing_Tactile_Paving", Vector3(0.075, 0.025, 0.075), Color(0.88, 0.69, 0.22), tactile_transforms)
+	print("Accessible pedestrian crossings: ", ramp_transforms.size(), " sloped curb ramps with tactile paving")
+
 func _build_city_grid() -> void:
 	# A connected street grid replaces the original single straight test road.
 	var crosswalks: Array[Transform3D] = []
