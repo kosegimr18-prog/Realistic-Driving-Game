@@ -17,6 +17,7 @@ var left_pressed := false
 var right_pressed := false
 var handbrake_pressed := false
 var visual_root: Node3D
+var cockpit_root: Node3D
 var wheel_nodes: Array[MeshInstance3D] = []
 var front_wheels: Array[MeshInstance3D] = []
 var visual_steer := 0.0
@@ -99,7 +100,7 @@ func _physics_process(delta: float) -> void:
 	visual_steer = move_toward(visual_steer, steer_input, delta * 5.0)
 	visual_root.rotation.z = lerp(visual_root.rotation.z, -visual_steer * (0.075 if handbrake else 0.045), 1.0 - exp(-5.0 * delta))
 	if is_instance_valid(steering_wheel_visual):
-		steering_wheel_visual.rotation.x = PI / 2.0 + visual_steer * 0.55
+		steering_wheel_visual.rotation.z = visual_steer * 0.55
 	for lamp_material in brake_lamp_materials:
 		lamp_material.emission_energy_multiplier = 1.8 if brake_pressed or Input.get_action_strength("brake") > 0.1 or handbrake else 0.18
 	if not engine_audio_players.is_empty():
@@ -343,15 +344,35 @@ func _collect_steering_parts(root: Node, result: Array[MeshInstance3D]) -> void:
 		_collect_steering_parts(child, result)
 
 func _build_cockpit() -> void:
-	# Dark cabin surfaces and restrained emissive details make the interior camera useful.
-	_add_cockpit_box(Vector3(1.48, 0.22, 0.48), Vector3(0, 1.17, -0.78), Color(0.035, 0.042, 0.052), 0.15)
-	_add_cockpit_box(Vector3(0.58, 0.12, 0.28), Vector3(-0.43, 1.27, -0.77), Color(0.012, 0.018, 0.024), 0.08)
-	_add_cockpit_box(Vector3(0.38, 0.035, 0.19), Vector3(-0.43, 1.345, -0.78), Color(0.025, 0.16, 0.2), 0.2, true)
-	_add_cockpit_box(Vector3(0.42, 0.18, 0.36), Vector3(0.43, 1.06, -0.48), Color(0.045, 0.05, 0.058), 0.12)
+	# Keep a clear, visible driver cockpit even when the imported GLB node hierarchy varies.
+	cockpit_root = Node3D.new()
+	cockpit_root.name = "Visible_Cockpit_Details"
+	visual_root.add_child(cockpit_root)
+	_add_cockpit_box(Vector3(1.48, 0.22, 0.48), Vector3(0, 1.17, -0.78), Color(0.025, 0.032, 0.04), 0.18)
+	_add_cockpit_box(Vector3(0.64, 0.12, 0.3), Vector3(0.42, 1.28, -0.77), Color(0.008, 0.014, 0.02), 0.08)
+	_add_cockpit_box(Vector3(0.48, 0.035, 0.19), Vector3(0.42, 1.355, -0.78), Color(0.025, 0.2, 0.25), 0.25, true)
+	_add_cockpit_box(Vector3(0.42, 0.18, 0.36), Vector3(-0.43, 1.06, -0.48), Color(0.035, 0.04, 0.048), 0.12)
 	_add_cockpit_box(Vector3(0.48, 0.16, 0.5), Vector3(-0.48, 0.82, 0.55), Color(0.055, 0.045, 0.04), 0.05)
 	_add_cockpit_box(Vector3(0.48, 0.62, 0.2), Vector3(-0.48, 1.12, 0.78), Color(0.045, 0.038, 0.034), 0.04)
 	_add_cockpit_box(Vector3(0.48, 0.16, 0.5), Vector3(0.48, 0.82, 0.55), Color(0.055, 0.045, 0.04), 0.05)
 	_add_cockpit_box(Vector3(0.48, 0.62, 0.2), Vector3(0.48, 1.12, 0.78), Color(0.045, 0.038, 0.034), 0.04)
+
+	# Driver-facing gauge pod and a readable illuminated instrument display.
+	var gauge := MeshInstance3D.new()
+	var gauge_mesh := CylinderMesh.new()
+	gauge_mesh.top_radius = 0.13
+	gauge_mesh.bottom_radius = 0.13
+	gauge_mesh.height = 0.035
+	gauge.mesh = gauge_mesh
+	gauge.position = Vector3(0.42, 1.34, -0.68)
+	gauge.rotation.x = PI / 2.0
+	var gauge_material := StandardMaterial3D.new()
+	gauge_material.albedo_color = Color(0.008, 0.012, 0.018)
+	gauge_material.metallic = 0.25
+	gauge_material.roughness = 0.2
+	gauge.material_override = gauge_material
+	cockpit_root.add_child(gauge)
+	_add_cockpit_box(Vector3(0.28, 0.018, 0.012), Vector3(0.42, 1.34, -0.655), Color(0.1, 0.8, 0.95), 0.2, true)
 
 	var steering_wheel := MeshInstance3D.new()
 	var wheel_ring := TorusMesh.new()
@@ -359,14 +380,17 @@ func _build_cockpit() -> void:
 	wheel_ring.outer_radius = 0.34
 	steering_wheel.mesh = wheel_ring
 	steering_wheel_visual = steering_wheel
-	steering_wheel.position = Vector3(-0.48, 1.2, -0.43)
-	steering_wheel.rotation.x = PI / 2.0
+	steering_wheel.position = Vector3(0.48, 1.2, -0.43)
+	# Torus default plane is XY, which is the upright steering-wheel plane in this car.
+	steering_wheel.rotation = Vector3.ZERO
 	var leather := StandardMaterial3D.new()
-	leather.albedo_color = Color(0.018, 0.02, 0.023)
-	leather.roughness = 0.48
+	leather.albedo_color = Color(0.012, 0.014, 0.018)
+	leather.roughness = 0.42
 	steering_wheel.material_override = leather
-	visual_root.add_child(steering_wheel)
-	_add_cockpit_box(Vector3(0.13, 0.13, 0.12), Vector3(-0.48, 1.2, -0.43), Color(0.12, 0.13, 0.14), 0.7)
+	cockpit_root.add_child(steering_wheel)
+	_add_cockpit_box(Vector3(0.13, 0.13, 0.12), Vector3(0.48, 1.2, -0.43), Color(0.12, 0.13, 0.14), 0.7)
+	_add_cockpit_box(Vector3(0.32, 0.045, 0.045), Vector3(0.48, 1.2, -0.43), Color(0.16, 0.17, 0.18), 0.72)
+	_add_cockpit_box(Vector3(0.045, 0.26, 0.045), Vector3(0.48, 1.2, -0.43), Color(0.16, 0.17, 0.18), 0.72)
 
 	_add_cockpit_box(Vector3(0.12, 0.24, 0.12), Vector3(0.18, 0.92, -0.38), Color(0.07, 0.075, 0.08), 0.55)
 	_add_cockpit_box(Vector3(0.22, 0.07, 0.2), Vector3(0.18, 1.04, -0.38), Color(0.16, 0.17, 0.18), 0.72)
@@ -402,7 +426,7 @@ func _add_cockpit_box(size: Vector3, pos: Vector3, color: Color, metallic_value:
 		material.emission = color
 		material.emission_energy_multiplier = 0.8
 	part.material_override = material
-	visual_root.add_child(part)
+	cockpit_root.add_child(part)
 
 func set_control(action: String, pressed: bool) -> void:
 	match action:
