@@ -219,6 +219,14 @@ jobs:
             echo "Camera orientation smoothing validation failed."
             exit 1
           fi
+          if ! grep -F "Camera obstruction distance test passed: collision response keeps a safe margin and minimum viewing distance" runtime-check.log; then
+            echo "Camera obstruction distance validation failed."
+            exit 1
+          fi
+          if ! grep -F "Chase camera collision avoidance: ray query shortens the camera arm before nearby geometry" runtime-check.log; then
+            echo "Chase camera collision avoidance did not initialize."
+            exit 1
+          fi
           if ! grep -F "Reverse lamp logic test passed: rear white lights activate only in reverse" runtime-check.log; then
             echo "Reverse lamp state validation failed."
             exit 1
