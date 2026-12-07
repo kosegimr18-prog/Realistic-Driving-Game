@@ -40,12 +40,12 @@ func _physics_process(delta: float) -> void:
 	else:
 		speed = move_toward(speed, 0.0, 4.5 * delta)
 
-	var steer_factor := clamp(abs(speed) / 8.0, 0.12, 1.0)
+	var steer_factor: float = clampf(abs(speed) / 8.0, 0.12, 1.0)
 	if abs(speed) > 0.15:
 		rotate_y(steer_input * steering_speed * steer_factor * delta * sign(speed))
 
 	var forward := -global_transform.basis.z
-	var traction := grip * delta * clamp(abs(speed) / 7.0, 0.25, 1.5)
+	var traction: float = grip * delta * clampf(abs(speed) / 7.0, 0.25, 1.5)
 	velocity.x = move_toward(velocity.x, forward.x * speed, traction)
 	velocity.z = move_toward(velocity.z, forward.z * speed, traction)
 	velocity.y -= 22.0 * delta
