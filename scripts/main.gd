@@ -107,62 +107,48 @@ func _build_city_grid() -> void:
 	_add_box_multimesh("Grid_Road_Dashes", Vector3(3.8, 0.025, 0.16), Color(0.9, 0.84, 0.62), lane_marks)
 	_add_box_multimesh("Grid_Crosswalk_Stripes", Vector3(0.62, 0.028, 3.4), Color(0.88, 0.88, 0.84), crosswalks)
 
-	var front_windows: Array[Transform3D] = []
-	var side_windows: Array[Transform3D] = []
-	var building_index := 0
+	_build_real_city_assets()
+
+func _build_real_city_assets() -> void:
+	# Imported CC0 buildings replace the placeholder box towers.
+	var model_paths: Array[String] = [
+		"res://assets/city/middle_eastern_town_building.glb",
+		"res://assets/city/glass_office_building.glb",
+		"res://assets/city/apartment_tower_block.glb",
+		"res://assets/city/car_dealership_showroom.glb"
+	]
+	var model_scales: Array[float] = [8.0, 13.0, 12.0, 10.0]
+	var block_index := 0
 	for block_x in [-120, -40, 40, 120]:
 		for block_z in [-120, -40, 40, 120]:
-			for slot in range(2):
-				building_index += 1
-				var width := 13.0 + float((building_index * 7) % 8)
-				var depth := 14.0 + float((building_index * 5) % 9)
-				var floors := 2 + (building_index * 3) % 8
-				var height := 3.2 * float(floors) + 1.0
-				var offset_x := -17.0 if slot == 0 else 17.0
-				var offset_z := 0.0 if slot == 0 else 13.0
-				var center := Vector3(float(block_x) + offset_x, 0.0, float(block_z) + offset_z)
-				var hue := float((building_index * 13) % 19) / 100.0
-				var facade := Color(0.34 + hue, 0.35 + hue * 0.6, 0.39 + hue * 0.4)
-				_make_box(center + Vector3(0, height * 0.5, 0), Vector3(width, height, depth), facade, true)
-				_make_box(center + Vector3(0, 0.32, 0), Vector3(width + 0.5, 0.64, depth + 0.5), Color(0.22, 0.23, 0.24), false)
-				_make_box(center + Vector3(0, height + 0.22, 0), Vector3(width + 0.65, 0.38, depth + 0.65), Color(0.22, 0.24, 0.26), false)
-				# Set-back rooftop penthouse and corner piers break up the plain block silhouettes.
-				if floors >= 5:
-					_make_box(center + Vector3(0, height + 1.05, 0), Vector3(width * 0.52, 1.65, depth * 0.55), Color(0.25, 0.27, 0.3), false)
-				for floor_index in range(1, floors):
-					var window_y := float(floor_index) * 3.2
-					for bay in range(2):
-						var window_x := center.x + (-width * 0.27 if bay == 0 else width * 0.27)
-						front_windows.append(Transform3D(Basis(), Vector3(window_x, window_y, center.z - depth * 0.505)))
-						front_windows.append(Transform3D(Basis(), Vector3(window_x, window_y, center.z + depth * 0.505)))
-						var window_z := center.z + (-depth * 0.25 if bay == 0 else depth * 0.25)
-						side_windows.append(Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(center.x - width * 0.505, window_y, window_z)))
-						side_windows.append(Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(center.x + width * 0.505, window_y, window_z)))
-	_add_box_multimesh("Grid_Front_Facade_Windows", Vector3(2.1, 1.45, 0.09), Color(0.12, 0.22, 0.29), front_windows)
-	_add_box_multimesh("Grid_Side_Facade_Windows", Vector3(0.09, 1.45, 2.1), Color(0.12, 0.22, 0.29), side_windows)
+			var first_index := (block_index * 3) % model_paths.size()
+			var second_index := (block_index * 3 + 1) % model_paths.size()
+			_spawn_city_model(model_paths[first_index], Vector3(float(block_x) - 16.0, 0.0, float(block_z)), model_scales[first_index], float((block_index % 4) * 0.5))
+			_spawn_city_model(model_paths[second_index], Vector3(float(block_x) + 16.0, 0.0, float(block_z) + 14.0), model_scales[second_index], float(((block_index + 2) % 4) * 0.5))
+			block_index += 1
 
-func _build_city_details() -> void:
-	# Repeated city details use MultiMesh to keep draw calls low on Android.
-	for side in [-1, 1]:
-		_make_box(Vector3(float(side) * 7.35, 0.12, 0), Vector3(1.45, 0.24, 500), Color(0.34, 0.35, 0.36), true)
-		_make_box(Vector3(float(side) * 6.55, 0.11, 0), Vector3(0.18, 0.22, 500), Color(0.62, 0.63, 0.61), true)
+	# A small downtown cluster gives the center skyline a distinct silhouette.
+	for tower_position in [Vector3(-34.0, 0.0, -34.0), Vector3(34.0, 0.0, -34.0), Vector3(-34.0, 0.0, 34.0), Vector3(34.0, 0.0, 34.0)]:
+		_spawn_city_model("res://assets/city/glass_skyscraper_tower.glb", tower_position, 18.0, 0.0)
+	_spawn_city_model("res://assets/city/modern_gas_station.glb", Vector3(200.0, 0.0, 0.0), 10.0, 0.0)
+	_spawn_city_model("res://assets/city/car_dealership_showroom.glb", Vector3(-200.0, 0.0, 0.0), 10.0, PI)
 
-	var joint_transforms: Array[Transform3D] = []
-	for z in range(-245, 250, 5):
-		for side in [-1, 1]:
-			joint_transforms.append(Transform3D(Basis(), Vector3(float(side) * 7.35, 0.245, float(z))))
-	_add_box_multimesh("Sidewalk_Joints", Vector3(1.38, 0.018, 0.045), Color(0.24, 0.25, 0.26), joint_transforms)
-
-	var crossing_transforms: Array[Transform3D] = []
-	var stopline_transforms: Array[Transform3D] = []
-	for crossing_z in [-190, -110, -30, 50, 130, 210]:
-		for stripe in range(12):
-			var stripe_x := -5.35 + float(stripe) * 0.97
-			crossing_transforms.append(Transform3D(Basis(), Vector3(stripe_x, 0.075, float(crossing_z))))
-		stopline_transforms.append(Transform3D(Basis(), Vector3(0, 0.078, float(crossing_z) - 3.0)))
-	_add_box_multimesh("Zebra_Crossings", Vector3(0.56, 0.025, 3.8), Color(0.84, 0.85, 0.82), crossing_transforms)
-	_add_box_multimesh("Crossing_Stop_Lines", Vector3(11.2, 0.025, 0.16), Color(0.92, 0.88, 0.7), stopline_transforms)
-
+func _spawn_city_model(model_path: String, world_position: Vector3, model_scale: float, yaw: float) -> void:
+	if not ResourceLoader.exists(model_path):
+		push_warning("City model is missing: " + model_path)
+		return
+	var packed_model := load(model_path) as PackedScene
+	if packed_model == null:
+		push_warning("City model could not be imported: " + model_path)
+		return
+	var model_instance := packed_model.instantiate() as Node3D
+	if model_instance == null:
+		push_warning("City model root is not Node3D: " + model_path)
+		return
+	model_instance.position = world_position
+	model_instance.scale = Vector3.ONE * model_scale
+	model_instance.rotation.y = yaw
+	add_child(model_instance)
 func _add_box_multimesh(node_name: String, box_size: Vector3, color: Color, transforms: Array[Transform3D]) -> void:
 	if transforms.is_empty():
 		return
