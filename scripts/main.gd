@@ -352,7 +352,8 @@ func _apply_graphics_quality() -> void:
 			environment_resource.ssao_enabled = false
 		else:
 			environment_resource.glow_enabled = quality_level >= 3
-			environment_resource.ssao_enabled = quality_level >= 2
+		# The project targets Android's Compatibility renderer; SSAO is Forward+-only.
+		environment_resource.ssao_enabled = false
 	print("Graphics quality applied: ", ["LOW", "MEDIUM", "HIGH", "ULTRA"][quality_level])
 	if is_instance_valid(quality_button):
 		quality_button.text = "QUALITY: " + ["LOW", "MEDIUM", "HIGH", "ULTRA"][quality_level]
