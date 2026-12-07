@@ -203,6 +203,10 @@ jobs:
             echo "Drift yaw recovery validation failed."
             exit 1
           fi
+          if ! grep -F "Slip-aware drift recovery test passed: returning rear grip adds smooth yaw damping while lateral slide remains" runtime-check.log; then
+            echo "Slip-aware drift recovery validation failed."
+            exit 1
+          fi
           if ! grep -F "Weather grip transition test passed: rain/storm grip changes smoothly and recovers progressively in dry weather" runtime-check.log; then
             echo "Weather-dependent tyre grip transition validation failed."
             exit 1
