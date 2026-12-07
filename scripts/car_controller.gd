@@ -36,7 +36,7 @@ var imported_steering_pivot: Node3D
 
 func _ready() -> void:
 	_build_vehicle()
-	print("Vehicle handling model: speed-aware bicycle steering, chassis pitch and cornering roll")
+	print("Vehicle handling model: speed-aware bicycle steering, front/rear tyre grip, handbrake oversteer and chassis weight transfer")
 
 func _exit_tree() -> void:
 	if is_instance_valid(engine_audio):
@@ -88,10 +88,15 @@ func _physics_process(delta: float) -> void:
 	if abs(speed) > 0.08 and abs(steer_input) > 0.01:
 		rotate_y(yaw_rate * delta)
 
-	# Resolve motion in the car's local frame so lateral tyre grip is controllable.
+	# Resolve tyre forces in the vehicle's local frame with separate front/rear grip.
 	var local_velocity := global_transform.basis.inverse() * velocity
-	var lateral_grip := handbrake_grip if handbrake else grip
-	var lateral_response := clampf(lateral_grip * delta * (0.45 + speed_ratio), 0.0, 1.0)
+	var front_tyre_grip: float = grip * lerpf(1.0, 0.82, speed_ratio)
+	var rear_tyre_grip: float = (handbrake_grip if handbrake else grip) * lerpf(1.0, 0.90, speed_ratio)
+	var front_lateral_response: float = clampf(front_tyre_grip * delta * (0.45 + speed_ratio), 0.0, 1.0)
+	var rear_lateral_response: float = clampf(rear_tyre_grip * delta * (0.45 + speed_ratio), 0.0, 1.0)
+	# The rear axle contributes slightly more to lateral damping; releasing it with
+	# the handbrake allows controlled oversteer instead of making the whole car weightless.
+	var lateral_response: float = front_lateral_response * 0.44 + rear_lateral_response * 0.56
 	local_velocity.x = lerpf(local_velocity.x, 0.0, lateral_response)
 	local_velocity.z = move_toward(local_velocity.z, -speed, (grip * 1.6) * delta)
 	velocity = global_transform.basis * local_velocity
@@ -109,7 +114,8 @@ func _physics_process(delta: float) -> void:
 	# Subtle chassis pitch and roll react to acceleration, braking and cornering.
 	var target_pitch: float = clampf(-longitudinal_acceleration * 0.0018, -0.035, 0.045)
 	var lateral_acceleration: float = speed * yaw_rate
-	var target_roll: float = clampf(-lateral_acceleration * (0.008 if not handbrake else 0.010), -0.055, 0.055)
+	var actual_slip_angle: float = atan2(actual_local_velocity.x, maxf(absf(actual_local_velocity.z), 2.0))
+	var target_roll: float = clampf(-lateral_acceleration * (0.008 if not handbrake else 0.010) - actual_slip_angle * 0.018, -0.055, 0.055)
 	var body_response: float = 1.0 - exp(-4.5 * delta)
 	visual_root.rotation.x = lerpf(visual_root.rotation.x, target_pitch, body_response)
 	visual_root.rotation.z = lerpf(visual_root.rotation.z, target_roll, body_response)
