@@ -24,6 +24,14 @@ jobs:
             -o assets/vehicles/spectral_gt_rs_game_ready.glb
           test -s assets/vehicles/spectral_gt_rs_game_ready.glb
           echo "Downloaded CC0 vehicle model ($(du -h assets/vehicles/spectral_gt_rs_game_ready.glb | cut -f1))"
+          curl -fL --retry 3 --retry-delay 2 "https://cdn.mint.gg/owned-artifacts/9d427c92b969bace14d6a8feaa822a13d56051478535ccf874cef4186a0c63f4" -o assets/vehicles/1990s_family_sedan.glb
+          curl -fL --retry 3 --retry-delay 2 "https://cdn.mint.gg/owned-artifacts/5a6547c9c1a21ec549545c3a577fa782acc6e908a39859fa0bea84382361804f" -o assets/vehicles/black_crossover_suv.glb
+          curl -fL --retry 3 --retry-delay 2 "https://cdn.mint.gg/owned-artifacts/f25096fa940b1ece067017b70fff6d9dff65aa610aabb08c3015b545d4a9c379" -o assets/vehicles/silver_sedan_car.glb
+          curl -fL --retry 3 --retry-delay 2 "https://cdn.mint.gg/owned-artifacts/9dcd51cfe5e885605faf5c3903454359aa2ab33c771b12c433a623e10eec1862" -o assets/vehicles/white_taxi_sedan.glb
+          curl -fL --retry 3 --retry-delay 2 "https://cdn.mint.gg/owned-artifacts/13f1d50ed2dc15df034427f87b2e335bdf67714e76a624e145fe125394d1286a" -o assets/vehicles/white_delivery_van.glb
+          curl -fL --retry 3 --retry-delay 2 "https://cdn.mint.gg/owned-artifacts/1da2d141eb65aaa367c4a386c1695c0cf3d56e7c610af607b79f16138810b7ef" -o assets/vehicles/white_crossover_suv.glb
+          curl -fL --retry 3 --retry-delay 2 "https://cdn.mint.gg/owned-artifacts/94cdd5d52a8cc9f94a3f8f31dc74f6e0e10eb6575ed735cc589f81312bd512d8" -o assets/vehicles/blue_pickup_truck.glb
+          for model in assets/vehicles/*.glb; do test -s "$model"; done
 
       - name: Download CC0 engine RPM loop layers
         shell: bash
@@ -170,6 +178,10 @@ jobs:
           fi
           if ! grep -F "Loaded detailed CC0 traffic vehicles: 10 / 10" runtime-check.log; then
             echo "The detailed CC0 traffic vehicles did not load."
+            exit 1
+          fi
+          if ! grep -F "Traffic variety: 7 distinct CC0 vehicle models across 10 active traffic cars" runtime-check.log; then
+            echo "Seven distinct CC0 traffic models were not loaded."
             exit 1
           fi
           if ! grep -F "Configured traffic routes: north-south and east-west" runtime-check.log; then
