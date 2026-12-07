@@ -7,6 +7,7 @@ var camera_offset := Vector3(0, 5.2, 10.5)
 var camera_mode := 0
 var camera_button: Button
 var speed_label: Label
+var damage_label: Label
 var traffic_cars: Array[Node3D] = []
 var traffic_speeds: Array[float] = []
 var traffic_current_speeds: Array[float] = []
@@ -61,6 +62,7 @@ func _ready() -> void:
 	_build_car()
 	_build_camera()
 	_build_hud()
+	print("Vehicle damage system: collision impact damage and reduced engine performance")
 
 func _process(delta: float) -> void:
 	_update_day_night_cycle(delta)
@@ -93,6 +95,10 @@ func _process(delta: float) -> void:
 		if is_instance_valid(speed_label):
 			var kmh := int(abs(float(car.get("speed"))) * 3.6)
 			speed_label.text = "SPEED  %03d km/h     %s" % [kmh, "R" if float(car.get("speed")) < -0.2 else "D"]
+		if is_instance_valid(damage_label):
+			var damage_value := float(car.get("vehicle_damage"))
+			damage_label.text = "VEHICLE CONDITION  %d%%" % int(round(100.0 - damage_value))
+			damage_label.add_theme_color_override("font_color", Color(0.35, 0.95, 0.55) if damage_value < 25.0 else Color(1.0, 0.72, 0.25) if damage_value < 60.0 else Color(1.0, 0.28, 0.22))
 
 func _setup_input() -> void:
 	_add_key("accelerate", KEY_W)
@@ -916,6 +922,12 @@ func _build_hud() -> void:
 	speed_label.add_theme_font_size_override("font_size", 26)
 	speed_label.add_theme_color_override("font_color", Color(1.0, 0.96, 0.82))
 	layer.add_child(speed_label)
+	damage_label = Label.new()
+	damage_label.text = "VEHICLE CONDITION  100%"
+	damage_label.position = Vector2(22, 52)
+	damage_label.add_theme_font_size_override("font_size", 17)
+	damage_label.add_theme_color_override("font_color", Color(0.35, 0.95, 0.55))
+	layer.add_child(damage_label)
 
 	_make_touch_button(layer, "◀", Vector2(28, -125), Vector2(82, 82), "steer_left")
 	_make_touch_button(layer, "▶", Vector2(122, -125), Vector2(82, 82), "steer_right")
