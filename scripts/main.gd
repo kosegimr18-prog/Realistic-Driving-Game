@@ -785,6 +785,44 @@ func _build_urban_lots() -> void:
 	_add_box_multimesh("Urban_Parking_Bay_Marks", Vector3(0.12, 0.025, 9.4), Color(0.84, 0.85, 0.82), parking_marks)
 	_add_box_multimesh("Urban_Parking_Wheel_Stops", Vector3(1.75, 0.22, 0.32), Color(0.63, 0.64, 0.62), wheel_stop_marks)
 	print("Urban parking courts: 30 marked bays with divider lines, end stops and wheel-stop blocks")
+	_build_parked_vehicles()
+
+func _build_parked_vehicles() -> void:
+	# Reuse the licensed traffic fleet for static vehicles in selected parking bays.
+	var parked_model_paths: Array[String] = [
+		"res://assets/vehicles/1990s_family_sedan.glb",
+		"res://assets/vehicles/black_crossover_suv.glb",
+		"res://assets/vehicles/silver_sedan_car.glb",
+		"res://assets/vehicles/white_taxi_sedan.glb",
+		"res://assets/vehicles/white_delivery_van.glb",
+		"res://assets/vehicles/white_crossover_suv.glb",
+		"res://assets/vehicles/blue_pickup_truck.glb"
+	]
+	var parked_scenes: Array[PackedScene] = []
+	for model_path in parked_model_paths:
+		var parked_scene := load(model_path) as PackedScene
+		if parked_scene != null:
+			parked_scenes.append(parked_scene)
+	var parked_count := 0
+	var lot_index := 0
+	for block_x in [-120, -40, 40, 120]:
+		for block_z in [-120, -40, 40, 120]:
+			if lot_index % 3 == 0 and not parked_scenes.is_empty():
+				for bay_index in [1, 3]:
+					var vehicle_root := Node3D.new()
+					vehicle_root.name = "Parked_Vehicle_%02d" % parked_count
+					vehicle_root.position = Vector3(float(block_x) - 20.0 + float(bay_index) * 10.0, 0.12, float(block_z) + 19.5)
+					var imported_vehicle := parked_scenes[parked_count % parked_scenes.size()].instantiate() as Node3D
+					if imported_vehicle != null:
+						imported_vehicle.name = "Static_CC0_Parked_Model"
+						imported_vehicle.rotation.y = PI
+						imported_vehicle.scale = Vector3.ONE * 2.35
+						_disable_city_collisions(imported_vehicle)
+						vehicle_root.add_child(imported_vehicle)
+						add_child(vehicle_root)
+						parked_count += 1
+			lot_index += 1
+	print("Parked city vehicles: ", parked_count, " static vehicles across marked parking courts using ", parked_scenes.size(), " licensed model types")
 
 func _build_real_city_assets() -> void:
 	# Imported CC0 buildings replace the placeholder box towers.
