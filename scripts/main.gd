@@ -22,8 +22,8 @@ var weather_label_names: Array[String] = ["SUNNY", "CLOUDY", "RAIN", "FOG", "STO
 var mission_label: Label
 var money_label: Label
 var mission_marker: MeshInstance3D
-var mission_targets: Array[Vector3] = [Vector3(0.0, 0.0, -120.0), Vector3(80.0, 0.0, 80.0), Vector3(-160.0, 0.0, 160.0)]
-var mission_names: Array[String] = ["Downtown delivery", "East district delivery", "West district delivery"]
+var mission_targets: Array[Vector3] = [Vector3(0.0, 0.0, -120.0), Vector3(80.0, 0.0, 80.0), Vector3(-160.0, 0.0, 160.0), Vector3(198.0, 0.0, 218.0)]
+var mission_names: Array[String] = ["Downtown delivery", "East district delivery", "West district delivery", "Industrial freight delivery"]
 var mission_index := 0
 var player_money := 1000
 var paint_index := 0
@@ -362,11 +362,15 @@ func _validate_industrial_zone() -> void:
 	var gate_clear_width := 36.0
 	var warehouse_door_count := 6
 	var container_count := 3
-	var valid := service_road_width >= 6.0 and gate_clear_width >= service_road_width * 3.0 and warehouse_door_count == 6 and container_count == 3
+	var freight_mission_index := mission_names.find("Industrial freight delivery")
+	var freight_destination_valid := freight_mission_index >= 0 and freight_mission_index < mission_targets.size()
+	if freight_destination_valid:
+		freight_destination_valid = mission_targets[freight_mission_index].distance_to(Vector3(198.0, 0.0, 218.0)) < 0.1
+	var valid := service_road_width >= 6.0 and gate_clear_width >= service_road_width * 3.0 and warehouse_door_count == 6 and container_count == 3 and freight_destination_valid
 	if not valid:
-		push_error("Industrial district test failed: service access or cargo-yard layout is incomplete")
+		push_error("Industrial district test failed: service access, cargo-yard layout or freight mission is incomplete")
 	else:
-		print("Industrial district test passed: service road, clear gate, six loading doors and three containers are configured")
+		print("Industrial district test passed: service road, clear gate, six loading doors, three containers and reachable freight mission are configured")
 
 
 
