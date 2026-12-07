@@ -91,6 +91,7 @@ func _ready() -> void:
 	_validate_weather_grip_blending()
 	_validate_headlight_activation()
 	_validate_speed_camera_fov()
+	_validate_chase_look_ahead()
 	_apply_graphics_quality()
 	print("Weather system: selectable sunny, cloudy, rain, fog and storm presets")
 	print("Graphics settings: four runtime quality presets with shadow, fog and particle scaling")
@@ -147,7 +148,9 @@ func _process(delta: float) -> void:
 			var target := car.global_position + car.global_transform.basis * camera_offset
 			var follow_speed: float = 4.0 + minf(abs(float(car.get("speed"))) * 0.035, 1.5)
 			camera.global_position = camera.global_position.lerp(target, 1.0 - exp(-follow_speed * delta))
-			camera.look_at(car.global_position + Vector3(0, 1.0, 0), Vector3.UP)
+			var chase_look_ahead := _calculate_chase_look_ahead(float(car.get("speed")))
+			var chase_look_target := car.global_position + Vector3(0.0, 1.0, 0.0) + car.global_transform.basis * Vector3(0.0, 0.0, -chase_look_ahead)
+			camera.look_at(chase_look_target, Vector3.UP)
 		var target_fov := _calculate_speed_camera_fov(float(car.get("speed"))) if camera_mode == 0 else 72.0
 		camera.fov = lerpf(camera.fov, target_fov, 1.0 - exp(-2.8 * delta))
 		if is_instance_valid(speed_label):
@@ -1513,6 +1516,20 @@ func _build_car() -> void:
 	car.position = Vector3(0, -0.21, 25)
 	car.name = "PlayerCar"
 	add_child(car)
+
+func _calculate_chase_look_ahead(speed_value: float) -> float:
+	var speed_kmh := absf(speed_value) * 3.6
+	return lerpf(0.0, 7.0, clampf(speed_kmh / 140.0, 0.0, 1.0))
+
+func _validate_chase_look_ahead() -> void:
+	var stopped_look := _calculate_chase_look_ahead(0.0)
+	var city_look := _calculate_chase_look_ahead(13.9)
+	var highway_look := _calculate_chase_look_ahead(38.9)
+	var capped_look := _calculate_chase_look_ahead(-70.0)
+	if absf(stopped_look) > 0.001 or city_look <= stopped_look or highway_look <= city_look or absf(capped_look - 7.0) > 0.01:
+		push_error("Chase camera look-ahead test failed: focus distance must increase smoothly with speed and remain capped")
+	else:
+		print("Chase camera look-ahead test passed: rear view focuses farther along the travel direction as speed rises")
 
 func _calculate_speed_camera_fov(speed_value: float) -> float:
 	var speed_kmh := absf(speed_value) * 3.6
