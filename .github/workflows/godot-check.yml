@@ -139,3 +139,7 @@ jobs:
             echo "The detailed CC0 traffic vehicles did not load."
             exit 1
           fi
+          if ! grep -F "Built working traffic signal heads: 4" runtime-check.log; then
+            echo "The four traffic signal heads were not created."
+            exit 1
+          fi
