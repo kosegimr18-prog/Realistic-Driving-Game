@@ -270,7 +270,7 @@ func _load_imported_vehicle() -> void:
 	for fallback_part in visual_root.get_children():
 		if fallback_part is VisualInstance3D:
 			(fallback_part as VisualInstance3D).visible = false
-	print("Loaded CC0 vehicle model: ", MODEL_PATH, " | hub-centered wheel rigs: ", imported_wheel_spin_pivots.size(), " | steerable front hubs: ", imported_front_steer_pivots.size())
+	print("Loaded CC0 vehicle model: ", MODEL_PATH, " | hub-centered wheel rigs: ", imported_wheel_spin_pivots.size(), " | steerable front hubs: ", imported_front_steer_pivots.size(), " | cockpit steering wheel: ", is_instance_valid(imported_steering_pivot))
 
 func _build_imported_wheel_rigs(root: Node3D) -> void:
 	for axle_name in ["Front_Left", "Front_Right", "Rear_Left", "Rear_Right"]:
@@ -303,9 +303,9 @@ func _collect_named_wheel_parts(root: Node, prefix: String, result: Array[MeshIn
 		_collect_named_wheel_parts(child, prefix, result)
 
 func _build_imported_steering_rig(root: Node3D) -> void:
-	var wheel := root.find_child("Steering_Wheel", true, false) as MeshInstance3D
+	var wheel := _find_mesh_by_name_fragment(root, "steering_wheel")
 	if wheel == null:
-		push_warning("Imported cockpit steering wheel was not found.")
+		push_warning("Imported cockpit steering wheel mesh was not found.")
 		return
 	var steering_parts: Array[MeshInstance3D] = []
 	_collect_steering_parts(root, steering_parts)
@@ -316,10 +316,21 @@ func _build_imported_steering_rig(root: Node3D) -> void:
 	imported_steering_pivot.global_transform = wheel.global_transform
 	for part in steering_parts:
 		part.reparent(imported_steering_pivot, true)
+	print("Imported cockpit steering parts: ", steering_parts.size())
+
+func _find_mesh_by_name_fragment(root: Node, fragment: String) -> MeshInstance3D:
+	for child in root.get_children():
+		if child is MeshInstance3D and fragment in child.name.to_lower():
+			return child as MeshInstance3D
+		var found := _find_mesh_by_name_fragment(child, fragment)
+		if found != null:
+			return found
+	return null
 
 func _collect_steering_parts(root: Node, result: Array[MeshInstance3D]) -> void:
 	for child in root.get_children():
-		if child is MeshInstance3D and (child.name == "Steering_Wheel" or child.name == "Wheel_Hub" or child.name.begins_with("Wheel_Spoke_")):
+		var node_name := child.name.to_lower()
+		if child is MeshInstance3D and ("steering_wheel" in node_name or node_name == "wheel_hub" or node_name.begins_with("wheel_spoke_")):
 			result.append(child as MeshInstance3D)
 		_collect_steering_parts(child, result)
 
