@@ -113,9 +113,10 @@ jobs:
             echo "Godot reported script errors while running the main scene."
             exit 1
           fi
-          # Godot's headless dummy renderer reports a resource-cache shutdown warning
-          # after importing textured GLBs; keep failing on all other runtime ERROR lines.
-          if grep -E "ERROR:" runtime-check.log | grep -v "resources still in use at exit"; then
+          # Godot's headless dummy renderer and TextServer can emit shutdown-only
+          # RID/ObjectDB leak diagnostics after the forced --quit-after exit.
+          # Keep failing on actual runtime errors, but ignore these known teardown reports.
+          if grep -E "ERROR:" runtime-check.log | grep -v -E "resources still in use at exit|RID allocations of type .* were leaked|ObjectDB instances leaked at exit"; then
             echo "Godot reported a runtime error while running the main scene."
             exit 1
           fi
