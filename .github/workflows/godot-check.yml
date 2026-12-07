@@ -123,6 +123,10 @@ jobs:
             echo "The pinned CC0 vehicle model did not activate in the main scene."
             exit 1
           fi
+          if ! grep -F "Vehicle handling model: speed-aware bicycle steering, chassis pitch and cornering roll" runtime-check.log; then
+            echo "The updated vehicle handling model did not initialize."
+            exit 1
+          fi
           if ! grep -F "Loaded CC0 engine loop layers: 6" runtime-check.log; then
             echo "All six CC0 RPM engine loop layers did not load."
             exit 1
