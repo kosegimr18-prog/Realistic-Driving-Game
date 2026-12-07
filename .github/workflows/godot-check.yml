@@ -216,6 +216,10 @@ jobs:
             echo "The detailed boulevard bus shelters were not created."
             exit 1
           fi
+          if ! grep -F "Roadside realism: 24 directional signboards and" runtime-check.log; then
+            echo "Roadside wayfinding signs and reflective lane studs were not created."
+            exit 1
+          fi
           if ! grep -F "Vehicle damage system: impact-based condition, reduced engine power, braking and tyre grip" runtime-check.log; then
             echo "The vehicle collision damage system did not initialize."
             exit 1
