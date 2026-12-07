@@ -23,6 +23,7 @@ var visual_steer := 0.0
 var steering_wheel_visual: MeshInstance3D
 var brake_lamp_materials: Array[StandardMaterial3D] = []
 var engine_audio: AudioStreamPlayer3D
+var engine_audio_players: Array[AudioStreamPlayer3D] = []
 var engine_rpm := 900.0
 var imported_wheel_nodes: Array[MeshInstance3D] = []
 var imported_front_wheels: Array[MeshInstance3D] = []
@@ -37,6 +38,11 @@ func _exit_tree() -> void:
 	if is_instance_valid(engine_audio):
 		engine_audio.stop()
 		engine_audio.stream = null
+	for player in engine_audio_players:
+		if is_instance_valid(player):
+			player.stop()
+			player.stream = null
+	engine_audio_players.clear()
 	imported_wheel_nodes.clear()
 	imported_front_wheels.clear()
 	imported_wheel_spin_pivots.clear()
@@ -96,14 +102,31 @@ func _physics_process(delta: float) -> void:
 		steering_wheel_visual.rotation.x = PI / 2.0 + visual_steer * 0.55
 	for lamp_material in brake_lamp_materials:
 		lamp_material.emission_energy_multiplier = 1.8 if brake_pressed or Input.get_action_strength("brake") > 0.1 or handbrake else 0.18
-	if is_instance_valid(engine_audio):
+	if not engine_audio_players.is_empty():
 		var throttle_amount := 1.0 if gas_pressed else Input.get_action_strength("accelerate")
-		var engine_load := clampf(maxf(abs(speed) / max_speed, throttle_amount), 0.0, 1.0)
-		var target_rpm := 900.0 + throttle_amount * 3900.0 + speed_ratio * 650.0
-		engine_rpm = move_toward(engine_rpm, target_rpm, (5200.0 if throttle_amount > 0.05 else 2500.0) * delta)
-		var rpm_ratio := clampf((engine_rpm - 800.0) / 4700.0, 0.0, 1.0)
-		engine_audio.pitch_scale = lerpf(0.74, 1.62, rpm_ratio)
-		engine_audio.volume_db = lerpf(-19.0, -7.5, rpm_ratio) - (2.0 if throttle_amount < 0.05 else 0.0)
+		var speed_mps := absf(speed)
+		# Five forward gear ratios create the characteristic RPM drop at each upshift.
+		var gear_limits := [8.0, 15.0, 22.0, 30.0, 38.0]
+		var gear_ratios := [4.0, 2.8, 2.0, 1.5, 1.15]
+		var gear_index := 0
+		while gear_index < gear_limits.size() - 1 and speed_mps > gear_limits[gear_index]:
+			gear_index += 1
+		var mechanical_rpm := 900.0 + speed_mps * gear_ratios[gear_index] * 95.0
+		var rev_rpm := 900.0 + throttle_amount * 3000.0
+		var target_rpm := clampf(maxf(mechanical_rpm, rev_rpm), 900.0, 5200.0)
+		engine_rpm = move_toward(engine_rpm, target_rpm, (4200.0 if target_rpm > engine_rpm else 3000.0) * delta)
+		var rpm_ratio := clampf((engine_rpm - 900.0) / 4300.0, 0.0, 1.0)
+		var sample_position := rpm_ratio * float(engine_audio_players.size() - 1)
+		var lower_layer := int(floor(sample_position))
+		var upper_layer := mini(lower_layer + 1, engine_audio_players.size() - 1)
+		var layer_blend := sample_position - float(lower_layer)
+		for layer_index in range(engine_audio_players.size()):
+			var layer_weight := 0.0
+			if layer_index == lower_layer:
+				layer_weight = cos(layer_blend * PI * 0.5)
+			elif layer_index == upper_layer:
+				layer_weight = sin(layer_blend * PI * 0.5)
+			engine_audio_players[layer_index].volume_db = linear_to_db(maxf(layer_weight, 0.0001)) - 8.0
 	for wheel in wheel_nodes:
 		wheel.rotate_x(-speed * delta / 0.38)
 	for wheel in front_wheels:
@@ -194,25 +217,31 @@ func _build_vehicle() -> void:
 	_load_imported_vehicle()
 
 func _load_engine_audio() -> void:
-	const AUDIO_PATH := "res://assets/audio/ferrari_250_gto_engine.ogg"
-	if not ResourceLoader.exists(AUDIO_PATH):
-		push_warning("Recorded engine sound is not present; engine audio remains silent.")
-		return
-	var engine_stream := load(AUDIO_PATH) as AudioStreamOggVorbis
-	if engine_stream == null:
-		push_warning("Recorded engine sound could not be loaded.")
-		return
-	engine_stream.loop = true
-	engine_audio = AudioStreamPlayer3D.new()
-	engine_audio.name = "Recorded_Engine_Audio"
-	engine_audio.stream = engine_stream
-	engine_audio.position = Vector3(0.0, 0.55, 0.0)
-	engine_audio.unit_size = 8.0
-	engine_audio.max_distance = 55.0
-	engine_audio.volume_db = -14.0
-	visual_root.add_child(engine_audio)
-	engine_audio.play()
-	print("Loaded recorded engine sound: ", AUDIO_PATH)
+	# Six CC0 loop recordings are authored at ascending engine pitches.
+	# Crossfading between them avoids pitching one long recording until it audibly restarts.
+	for layer_index in range(6):
+		var audio_path := "res://assets/audio/engine_loops/loop_%d.wav" % layer_index
+		if not ResourceLoader.exists(audio_path):
+			push_warning("Engine loop layer is missing: " + audio_path)
+			continue
+		var engine_stream := load(audio_path) as AudioStreamWAV
+		if engine_stream == null:
+			push_warning("Engine loop layer could not be loaded: " + audio_path)
+			continue
+		engine_stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		var player := AudioStreamPlayer3D.new()
+		player.name = "Engine_Loop_Layer_%d" % layer_index
+		player.stream = engine_stream
+		player.position = Vector3(0.0, 0.55, 0.0)
+		player.unit_size = 8.0
+		player.max_distance = 55.0
+		player.volume_db = -38.0
+		visual_root.add_child(player)
+		player.play()
+		engine_audio_players.append(player)
+	if engine_audio_players.size() != 6:
+		push_warning("Expected six CC0 engine loop layers; found %d." % engine_audio_players.size())
+	print("Loaded CC0 engine loop layers: ", engine_audio_players.size())
 
 func _load_imported_vehicle() -> void:
 	const MODEL_PATH := "res://assets/vehicles/spectral_gt_rs_game_ready.glb"
