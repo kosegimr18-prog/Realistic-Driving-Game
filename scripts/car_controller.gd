@@ -90,12 +90,15 @@ func _physics_process(delta: float) -> void:
 		steer_input = -1.0
 	var handbrake := handbrake_pressed or Input.is_key_pressed(KEY_SPACE)
 
+	var damage_ratio := clampf(vehicle_damage / 100.0, 0.0, 1.0)
+	var engine_health_factor := 1.0 - damage_ratio * 0.62
+	var brake_health_factor := 1.0 - damage_ratio * 0.42
+	var tyre_health_factor := 1.0 - damage_ratio * 0.38
 	if forward_input > 0.0:
-		var engine_health_factor := 1.0 - clampf(vehicle_damage / 100.0, 0.0, 0.85) * 0.62
 		speed = move_toward(speed, max_speed * engine_health_factor * forward_input, acceleration * engine_health_factor * delta)
 	elif forward_input < 0.0:
 		if speed > 0.8:
-			speed = move_toward(speed, 0.0, braking * delta)
+			speed = move_toward(speed, 0.0, braking * brake_health_factor * delta)
 		else:
 			speed = move_toward(speed, -reverse_speed * abs(forward_input), acceleration * 0.55 * delta)
 	else:
@@ -114,9 +117,9 @@ func _physics_process(delta: float) -> void:
 	var longitudinal_speed: float = -local_velocity.z
 	var mass_kg: float = 1450.0
 	var yaw_inertia: float = 2450.0
-	var front_mu: float = clampf(grip / 8.5, 0.35, 1.35) * lerpf(1.0, 0.92, speed_ratio)
+	var front_mu: float = clampf(grip / 8.5, 0.35, 1.35) * tyre_health_factor * lerpf(1.0, 0.92, speed_ratio)
 	var rear_grip_setting: float = handbrake_grip if handbrake else grip
-	var rear_mu: float = clampf(rear_grip_setting / 8.5, 0.12, 1.35) * lerpf(1.0, 0.94, speed_ratio)
+	var rear_mu: float = clampf(rear_grip_setting / 8.5, 0.12, 1.35) * tyre_health_factor * lerpf(1.0, 0.94, speed_ratio)
 	var tyre_force_ramp: float = clampf(absf(longitudinal_speed) / 2.5, 0.0, 1.0)
 	var speed_direction: float = 1.0 if longitudinal_speed >= 0.0 else -1.0
 	var front_slip_angle: float = atan2(local_velocity.x + yaw_rate_state * cg_to_front_axle, maxf(absf(longitudinal_speed), 2.0)) - road_wheel_angle * speed_direction
