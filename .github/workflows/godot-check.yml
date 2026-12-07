@@ -164,6 +164,10 @@ jobs:
             echo "Forward/reverse per-wheel rotation and cornering speed validation failed."
             exit 1
           fi
+          if ! grep -F "Reverse-turn wheel differential test passed: inner/outer wheel speed magnitudes swap correctly with turn direction" runtime-check.log; then
+            echo "Reverse-turn inner/outer wheel speed differential validation failed."
+            exit 1
+          fi
           if ! grep -F "Suspension anti-roll test passed: paired wheel travel is balanced and resists body roll" runtime-check.log; then
             echo "Paired suspension anti-roll validation failed."
             exit 1
