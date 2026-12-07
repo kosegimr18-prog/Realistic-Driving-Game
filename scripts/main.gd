@@ -465,7 +465,7 @@ func _build_traffic() -> void:
 				var lamp_mesh := BoxMesh.new()
 				lamp_mesh.size = Vector3(0.25, 0.13, 0.06)
 				lamp.mesh = lamp_mesh
-				lamp.position = Vector3(side, 0.82, 1.92 if oncoming else -1.92)
+				lamp.position = Vector3(1.92 if oncoming else -1.92, 0.82, side) if is_east_west else Vector3(side, 0.82, 1.92 if oncoming else -1.92)
 				lamp.material_override = headlights
 				vehicle.add_child(lamp)
 
@@ -535,15 +535,16 @@ func _update_traffic(delta: float) -> void:
 			vehicle.position.x = next_coordinate
 		else:
 			vehicle.position.z = next_coordinate
+		var respawn_coordinate: float = current_coordinate
 		if base_speed > 0.0 and next_coordinate > player_coordinate + 40.0:
-			var respawn_coordinate: float = player_coordinate - randf_range(180.0, 300.0)
+			respawn_coordinate = player_coordinate - randf_range(180.0, 300.0)
 			if moves_x:
 				vehicle.position.x = respawn_coordinate
 			else:
 				vehicle.position.z = respawn_coordinate
 			traffic_current_speeds[i] = base_speed
 		elif base_speed < 0.0 and next_coordinate < player_coordinate - 300.0:
-			var respawn_coordinate: float = player_coordinate + randf_range(55.0, 150.0)
+			respawn_coordinate = player_coordinate + randf_range(55.0, 150.0)
 			if moves_x:
 				vehicle.position.x = respawn_coordinate
 			else:
