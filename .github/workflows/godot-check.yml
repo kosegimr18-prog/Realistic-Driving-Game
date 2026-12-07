@@ -68,6 +68,24 @@ jobs:
             exit 1
           fi
 
+      - name: Optimize embedded city textures for mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          for import_file in assets/city/*.glb.import; do
+            if ! grep -q 'gltf/embedded_image_handling=1' "$import_file"; then
+              echo "Expected default glTF texture import option in $import_file"
+              cat "$import_file"
+              exit 1
+            fi
+            sed -i 's/gltf\/embedded_image_handling=1/gltf\/embedded_image_handling=2/' "$import_file"
+          done
+          set -o pipefail
+          godot --headless --editor --path . --quit 2>&1 | tee city-texture-reimport.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" city-texture-reimport.log; then
+            exit 1
+          fi
+
       - name: Run main scene headlessly
         shell: bash
         run: |
