@@ -23,11 +23,10 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          tools: "platform-tools"
 
       - name: Install Android SDK packages
-        env:
-          ANDROID_HOME: ${{ runner.temp }}/android-sdk
-          ANDROID_SDK_ROOT: ${{ runner.temp }}/android-sdk
         run: |
           yes | sdkmanager --licenses >/dev/null
           sdkmanager --install \
@@ -59,9 +58,6 @@ jobs:
           test -s "$TEMPLATE_DIR/android_release.apk"
 
       - name: Validate project before export
-        env:
-          ANDROID_HOME: ${{ runner.temp }}/android-sdk
-          ANDROID_SDK_ROOT: ${{ runner.temp }}/android-sdk
         run: |
           set -o pipefail
           godot --headless --editor --path . --quit 2>&1 | tee editor-check.log
@@ -70,9 +66,6 @@ jobs:
           fi
 
       - name: Export debug APK
-        env:
-          ANDROID_HOME: ${{ runner.temp }}/android-sdk
-          ANDROID_SDK_ROOT: ${{ runner.temp }}/android-sdk
         run: |
           set -o pipefail
           mkdir -p build
