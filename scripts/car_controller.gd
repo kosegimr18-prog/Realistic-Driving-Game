@@ -65,7 +65,9 @@ func _ready() -> void:
 	print("Fuel simulation: 55L tank, distance-based 11-18L/100km use, idle burn and empty-tank cutoff")
 	_validate_ackermann_geometry()
 	_validate_steering_response()
+	_validate_wheel_kinematics()
 	print("Steering response: rate-limited steering input with smooth return to center")
+	print("Wheel spin response: forward/reverse direction and inner/outer turn speed validated")
 
 func _exit_tree() -> void:
 	if is_instance_valid(engine_audio):
@@ -270,7 +272,7 @@ func _physics_process(delta: float) -> void:
 	for wheel_index in range(imported_wheel_spin_pivots.size()):
 		var lateral_offset: float = imported_wheel_lateral_offsets[wheel_index] if wheel_index < imported_wheel_lateral_offsets.size() else 0.0
 		# During a turn, the outer wheel travels farther than the inner wheel.
-		var individual_wheel_speed := -actual_local_velocity.z + yaw_rate * lateral_offset
+		var individual_wheel_speed := _calculate_individual_wheel_speed(-actual_local_velocity.z, yaw_rate, lateral_offset)
 		imported_wheel_spin_pivots[wheel_index].rotate_object_local(Vector3(0.0, 0.0, 1.0), individual_wheel_speed * delta / 0.405)
 	const STEERING_WHEELBASE := 2.65
 	const FRONT_TRACK := 1.55
@@ -281,6 +283,26 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(imported_steering_pivot):
 		imported_steering_pivot.rotation.z = visual_steer * 1.9
 
+
+func _calculate_individual_wheel_speed(longitudinal_speed: float, yaw_rate: float, lateral_offset: float) -> float:
+	return longitudinal_speed + yaw_rate * lateral_offset
+
+func _validate_wheel_kinematics() -> void:
+	const TEST_YAW_RATE := 0.4
+	const TEST_HALF_TRACK := 0.775
+	var left_forward := _calculate_individual_wheel_speed(12.0, TEST_YAW_RATE, -TEST_HALF_TRACK)
+	var right_forward := _calculate_individual_wheel_speed(12.0, TEST_YAW_RATE, TEST_HALF_TRACK)
+	var left_reverse := _calculate_individual_wheel_speed(-6.0, TEST_YAW_RATE, -TEST_HALF_TRACK)
+	var right_reverse := _calculate_individual_wheel_speed(-6.0, TEST_YAW_RATE, TEST_HALF_TRACK)
+	var left_straight := _calculate_individual_wheel_speed(12.0, 0.0, -TEST_HALF_TRACK)
+	var right_straight := _calculate_individual_wheel_speed(12.0, 0.0, TEST_HALF_TRACK)
+	var forward_turn_valid := left_forward > 0.0 and right_forward > left_forward
+	var reverse_direction_valid := left_reverse < 0.0 and right_reverse < 0.0
+	var straight_line_valid := is_equal_approx(left_straight, right_straight)
+	if not forward_turn_valid or not reverse_direction_valid or not straight_line_valid:
+		push_error("Wheel kinematics test failed: turn speed differential or reverse wheel direction is inconsistent")
+	else:
+		print("Wheel kinematics test passed: outer wheel travels faster in a forward turn and both wheels reverse correctly")
 
 func _calculate_steering_response(current: float, target: float, delta: float) -> float:
 	return move_toward(current, target, maxf(steering_speed, 0.1) * delta)
