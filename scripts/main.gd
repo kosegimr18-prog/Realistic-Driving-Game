@@ -8,6 +8,7 @@ var camera_mode := 0
 var camera_button: Button
 var speed_label: Label
 var damage_label: Label
+var repair_button: Button
 var traffic_cars: Array[Node3D] = []
 var traffic_speeds: Array[float] = []
 var traffic_current_speeds: Array[float] = []
@@ -63,6 +64,7 @@ func _ready() -> void:
 	_build_camera()
 	_build_hud()
 	print("Vehicle damage system: impact-based condition, reduced engine power, braking and tyre grip")
+	print("Repair service: dealership proximity check, stationary-only repair and full condition restore")
 
 func _process(delta: float) -> void:
 	_update_day_night_cycle(delta)
@@ -99,6 +101,11 @@ func _process(delta: float) -> void:
 			var damage_value := float(car.get("vehicle_damage"))
 			damage_label.text = "VEHICLE CONDITION  %d%%" % int(round(100.0 - damage_value))
 			damage_label.add_theme_color_override("font_color", Color(0.35, 0.95, 0.55) if damage_value < 25.0 else Color(1.0, 0.72, 0.25) if damage_value < 60.0 else Color(1.0, 0.28, 0.22))
+		if is_instance_valid(repair_button):
+			var service_distance := car.global_position.distance_to(Vector3(-200.0, car.global_position.y, 0.0))
+			var stopped_for_service := absf(float(car.get("speed"))) < 1.0
+			repair_button.visible = service_distance <= 18.0 and stopped_for_service
+			repair_button.disabled = float(car.get("vehicle_damage")) <= 0.01
 
 func _setup_input() -> void:
 	_add_key("accelerate", KEY_W)
@@ -943,6 +950,26 @@ func _build_hud() -> void:
 	camera_button.add_theme_font_size_override("font_size", 18)
 	camera_button.pressed.connect(_toggle_camera)
 	layer.add_child(camera_button)
+	repair_button = Button.new()
+	repair_button.text = "REPAIR"
+	repair_button.size = Vector2(142, 54)
+	repair_button.anchor_left = 1.0
+	repair_button.anchor_right = 1.0
+	repair_button.position = Vector2(-158, 88)
+	repair_button.add_theme_font_size_override("font_size", 18)
+	repair_button.visible = false
+	repair_button.pressed.connect(_repair_vehicle)
+	layer.add_child(repair_button)
+
+func _repair_vehicle() -> void:
+	if not is_instance_valid(car):
+		return
+	var service_distance := car.global_position.distance_to(Vector3(-200.0, car.global_position.y, 0.0))
+	if service_distance > 18.0 or absf(float(car.get("speed"))) >= 1.0:
+		return
+	car.set("vehicle_damage", 0.0)
+	car.set("speed", 0.0)
+	print("Vehicle repaired at dealership: condition restored to 100%")
 
 func _make_touch_button(layer: CanvasLayer, caption: String, offset: Vector2, size: Vector2, action: String) -> void:
 	var button := Button.new()
