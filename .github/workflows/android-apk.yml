@@ -211,6 +211,10 @@ jobs:
             echo "Speed-responsive chase camera validation failed."
             exit 1
           fi
+          if ! grep -F "Chase camera look-ahead test passed: chase view focuses along forward or reverse travel direction as speed rises" runtime-check.log; then
+            echo "Chase camera look-ahead validation failed."
+            exit 1
+          fi
           if ! grep -F "Reverse lamp logic test passed: rear white lights activate only in reverse" runtime-check.log; then
             echo "Reverse lamp state validation failed."
             exit 1
