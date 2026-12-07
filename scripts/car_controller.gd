@@ -305,7 +305,8 @@ func _collect_named_wheel_parts(root: Node, prefix: String, result: Array[MeshIn
 func _build_imported_steering_rig(root: Node3D) -> void:
 	var wheel := _find_mesh_by_name_fragment(root, "steering_wheel")
 	if wheel == null:
-		push_warning("Imported cockpit steering wheel mesh was not found.")
+		push_warning("Imported cockpit steering wheel mesh was not found; listing imported wheel-related nodes.")
+		_log_wheel_related_nodes(root)
 		return
 	var steering_parts: Array[MeshInstance3D] = []
 	_collect_steering_parts(root, steering_parts)
@@ -317,6 +318,13 @@ func _build_imported_steering_rig(root: Node3D) -> void:
 	for part in steering_parts:
 		part.reparent(imported_steering_pivot, true)
 	print("Imported cockpit steering parts: ", steering_parts.size())
+
+func _log_wheel_related_nodes(root: Node) -> void:
+	for child in root.get_children():
+		var node_name := child.name.to_lower()
+		if "wheel" in node_name or "steer" in node_name or "gauge" in node_name or "dash" in node_name:
+			print("Imported cockpit candidate: ", child.get_class(), " / ", child.name)
+		_log_wheel_related_nodes(child)
 
 func _find_mesh_by_name_fragment(root: Node, fragment: String) -> MeshInstance3D:
 	for child in root.get_children():
