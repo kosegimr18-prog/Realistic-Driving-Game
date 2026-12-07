@@ -198,6 +198,7 @@ jobs:
           grep -F "Weather preset applied: SUNNY" runtime-check.log
           grep -F "Graphics settings: four runtime quality presets with shadow, fog and particle scaling" runtime-check.log
           grep -F "Graphics quality applied: HIGH" runtime-check.log
+          grep -F "Settings panel: weather and graphics controls available from the HUD" runtime-check.log
           grep -F "Urban street furniture: benches, litter bins and pedestrian bollards instanced" runtime-check.log
           grep -F "Vehicle damage system: impact-based condition, reduced engine power, braking and tyre grip" runtime-check.log
           grep -F "Repair service: dealership proximity check, stationary-only repair and full condition restore" runtime-check.log
