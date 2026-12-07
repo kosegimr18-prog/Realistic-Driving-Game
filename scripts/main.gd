@@ -238,6 +238,7 @@ func _build_environment() -> void:
 	_build_street_props()
 	_build_city_details()
 	_build_street_furniture()
+	_build_bus_stops()
 	_build_city_grid()
 
 
@@ -331,6 +332,7 @@ func _cycle_weather_mode() -> void:
 	_apply_weather_mode()
 	if is_instance_valid(weather_button):
 		weather_button.text = "WEATHER: " + weather_label_names[weather_mode]
+	_save_game()
 
 func _apply_graphics_quality() -> void:
 	if is_instance_valid(sun_light):
@@ -363,6 +365,7 @@ func _cycle_graphics_quality() -> void:
 	_apply_graphics_quality()
 	if is_instance_valid(quality_button):
 		quality_button.text = "QUALITY: " + ["LOW", "MEDIUM", "HIGH", "ULTRA"][quality_level]
+	_save_game()
 
 func _update_day_night_cycle(delta: float) -> void:
 	if not is_instance_valid(environment_resource) or not is_instance_valid(sky_material_resource) or not is_instance_valid(sun_light):
@@ -449,6 +452,67 @@ func _build_street_furniture() -> void:
 				bollard_transforms.append(Transform3D(Basis(), Vector3(side * 8.45, 0.42, junction + offset * 5.2)))
 	_add_mesh_multimesh("Pedestrian_Safety_Bollards", bollard_mesh, metal_material, bollard_transforms)
 	print("Urban street furniture: benches, litter bins and pedestrian bollards instanced")
+
+func _build_bus_stops() -> void:
+	# Four compact shelters with glazed panels, steel supports, seating and illuminated ad panels.
+	var frame_material := StandardMaterial3D.new()
+	frame_material.albedo_color = Color(0.12, 0.15, 0.17)
+	frame_material.metallic = 0.72
+	frame_material.roughness = 0.38
+	var roof_material := StandardMaterial3D.new()
+	roof_material.albedo_color = Color(0.16, 0.19, 0.22)
+	roof_material.metallic = 0.42
+	roof_material.roughness = 0.48
+	var glass_material := StandardMaterial3D.new()
+	glass_material.albedo_color = Color(0.38, 0.58, 0.66, 0.28)
+	glass_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass_material.roughness = 0.16
+	var seat_material := StandardMaterial3D.new()
+	seat_material.albedo_color = Color(0.28, 0.23, 0.18)
+	seat_material.roughness = 0.78
+	var ad_material := StandardMaterial3D.new()
+	ad_material.albedo_color = Color(0.08, 0.28, 0.38)
+	ad_material.emission_enabled = true
+	ad_material.emission = Color(0.03, 0.12, 0.18)
+	ad_material.emission_energy_multiplier = 0.7
+	var roof_mesh := BoxMesh.new()
+	roof_mesh.size = Vector3(2.8, 0.16, 3.2)
+	var rear_glass_mesh := BoxMesh.new()
+	rear_glass_mesh.size = Vector3(0.07, 1.55, 2.85)
+	var side_glass_mesh := BoxMesh.new()
+	side_glass_mesh.size = Vector3(2.5, 1.55, 0.07)
+	var support_mesh := CylinderMesh.new()
+	support_mesh.top_radius = 0.045
+	support_mesh.bottom_radius = 0.055
+	support_mesh.height = 2.25
+	var seat_mesh := BoxMesh.new()
+	seat_mesh.size = Vector3(0.52, 0.1, 2.25)
+	var ad_mesh := BoxMesh.new()
+	ad_mesh.size = Vector3(0.09, 1.05, 0.72)
+	var roofs: Array[Transform3D] = []
+	var rear_panels: Array[Transform3D] = []
+	var side_panels: Array[Transform3D] = []
+	var supports: Array[Transform3D] = []
+	var seats: Array[Transform3D] = []
+	var ad_panels: Array[Transform3D] = []
+	for side in [-1.0, 1.0]:
+		for stop_z in [-60.0, 180.0]:
+			var center := Vector3(side * 9.25, 0.0, stop_z)
+			roofs.append(Transform3D(Basis(), center + Vector3(0.0, 2.35, 0.0)))
+			rear_panels.append(Transform3D(Basis(), center + Vector3(side * 1.32, 1.18, 0.0)))
+			for end_side in [-1.0, 1.0]:
+				side_panels.append(Transform3D(Basis(), center + Vector3(-side * 0.04, 1.18, end_side * 1.38)))
+				supports.append(Transform3D(Basis(), center + Vector3(-side * 1.28, 1.12, end_side * 1.48)))
+				supports.append(Transform3D(Basis(), center + Vector3(side * 1.28, 1.12, end_side * 1.48)))
+			seats.append(Transform3D(Basis(), center + Vector3(-side * 0.48, 0.82, 0.0)))
+			ad_panels.append(Transform3D(Basis(), center + Vector3(side * 1.38, 1.38, -0.86)))
+	_add_mesh_multimesh("Bus_Stop_Roofs", roof_mesh, roof_material, roofs)
+	_add_mesh_multimesh("Bus_Stop_Rear_Glass", rear_glass_mesh, glass_material, rear_panels)
+	_add_mesh_multimesh("Bus_Stop_Side_Glass", side_glass_mesh, glass_material, side_panels)
+	_add_mesh_multimesh("Bus_Stop_Steel_Supports", support_mesh, frame_material, supports)
+	_add_mesh_multimesh("Bus_Stop_Benches", seat_mesh, seat_material, seats)
+	_add_mesh_multimesh("Bus_Stop_Ad_Panels", ad_mesh, ad_material, ad_panels)
+	print("Boulevard bus stops: 4 shelters with glass, steel frames, benches and lit panels")
 
 func _build_city_details() -> void:
 	# Sidewalks and pedestrian markings around the main avenue.
@@ -1291,9 +1355,11 @@ func _load_game() -> void:
 	has_saved_game = true
 	player_money = maxi(0, int(config.get_value("career", "money", 1000)))
 	mission_index = clampi(int(config.get_value("career", "mission_index", 0)), 0, mission_targets.size() - 1)
+	quality_level = clampi(int(config.get_value("settings", "quality_level", 2)), 0, 3)
+	weather_mode = clampi(int(config.get_value("settings", "weather_mode", 0)), 0, weather_label_names.size() - 1)
 	loaded_car_position = config.get_value("vehicle", "position", Vector3(0.0, -0.21, 25.0))
 	loaded_car_rotation_y = float(config.get_value("vehicle", "rotation_y", 0.0))
-	print("Career save system: profile restored with cash, mission progress, fuel, damage and vehicle location")
+	print("Career save system: profile restored with cash, mission progress, fuel, damage, vehicle location and settings")
 
 func _save_game() -> void:
 	if not is_instance_valid(car):
@@ -1301,6 +1367,8 @@ func _save_game() -> void:
 	var config := ConfigFile.new()
 	config.set_value("career", "money", player_money)
 	config.set_value("career", "mission_index", mission_index)
+	config.set_value("settings", "quality_level", quality_level)
+	config.set_value("settings", "weather_mode", weather_mode)
 	config.set_value("vehicle", "fuel_liters", float(car.get("fuel_liters")))
 	config.set_value("vehicle", "damage", float(car.get("vehicle_damage")))
 	config.set_value("vehicle", "position", car.position)
