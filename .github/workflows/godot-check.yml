@@ -123,7 +123,7 @@ jobs:
             echo "The pinned CC0 vehicle model did not activate in the main scene."
             exit 1
           fi
-          if ! grep -F "Vehicle handling model: speed-aware two-axle tyre-force dynamics, front/rear slip angles, handbrake oversteer and chassis weight transfer" runtime-check.log; then
+          if ! grep -F "Vehicle handling model: two-axle tyre forces, dynamic axle load transfer, yaw damping and handbrake oversteer" runtime-check.log; then
             echo "The updated vehicle handling model did not initialize."
             exit 1
           fi
