@@ -220,7 +220,7 @@ jobs:
             echo "Elevated bypass scene did not initialize."
             exit 1
           fi
-          if ! grep -F "Industrial district test passed: service road, clear gate, six loading doors and three containers are configured" runtime-check.log; then
+          if ! grep -F "Industrial district test passed: service road, clear gate, six loading doors, three containers and reachable freight mission are configured" runtime-check.log; then
             echo "Industrial logistics district validation failed."
             exit 1
           fi
