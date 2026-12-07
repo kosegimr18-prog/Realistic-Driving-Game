@@ -347,11 +347,25 @@ func _create_asphalt_material() -> StandardMaterial3D:
 	noise_texture.seamless = true
 	noise_texture.noise = noise
 	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.24, 0.245, 0.25)
+	material.albedo_color = Color(0.82, 0.82, 0.82)
 	material.albedo_texture = noise_texture
 	material.roughness = 0.94
 	material.metallic = 0.015
-	material.uv1_scale = Vector3(5.0, 5.0, 5.0)
+	# Use the seamless CC0 Poly Haven PBR set when available; procedural noise remains the fallback.
+	var diffuse_path := "res://assets/textures/asphalt_02_diff.jpg"
+	var normal_path := "res://assets/textures/asphalt_02_nor_gl.jpg"
+	var roughness_path := "res://assets/textures/asphalt_02_rough.jpg"
+	if ResourceLoader.exists(diffuse_path):
+		material.albedo_texture = load(diffuse_path) as Texture2D
+	if ResourceLoader.exists(normal_path):
+		material.normal_enabled = true
+		material.normal_texture = load(normal_path) as Texture2D
+		material.normal_scale = 0.42
+	if ResourceLoader.exists(roughness_path):
+		material.roughness_texture = load(roughness_path) as Texture2D
+	material.uv1_triplanar = true
+	material.uv1_world_triplanar = true
+	material.uv1_scale = Vector3(0.333, 0.333, 0.333)
 	return material
 
 func _make_box(pos: Vector3, size: Vector3, color: Color, solid: bool, override_material: Material = null) -> void:
