@@ -22,6 +22,7 @@ var front_wheels: Array[MeshInstance3D] = []
 var visual_steer := 0.0
 var steering_wheel_visual: MeshInstance3D
 var brake_lamp_materials: Array[StandardMaterial3D] = []
+var engine_audio: AudioStreamPlayer3D
 
 func _ready() -> void:
 	_build_vehicle()
@@ -75,6 +76,11 @@ func _physics_process(delta: float) -> void:
 		steering_wheel_visual.rotation.x = PI / 2.0 + visual_steer * 0.55
 	for lamp_material in brake_lamp_materials:
 		lamp_material.emission_energy_multiplier = 1.8 if brake_pressed or Input.get_action_strength("brake") > 0.1 or handbrake else 0.18
+	if is_instance_valid(engine_audio):
+		var throttle_amount := 1.0 if gas_pressed else Input.get_action_strength("accelerate")
+		var engine_load := clampf(maxf(abs(speed) / max_speed, throttle_amount * 0.42), 0.0, 1.0)
+		engine_audio.pitch_scale = 0.82 + engine_load * 0.62
+		engine_audio.volume_db = -14.0 + engine_load * 5.0
 	for wheel in wheel_nodes:
 		wheel.rotate_x(-speed * delta / 0.38)
 	for wheel in front_wheels:
@@ -154,7 +160,29 @@ func _build_vehicle() -> void:
 
 	_build_cockpit()
 	_build_brake_lamps()
+	_load_engine_audio()
 	_load_imported_vehicle()
+
+func _load_engine_audio() -> void:
+	const AUDIO_PATH := "res://assets/audio/ferrari_250_gto_engine.ogg"
+	if not ResourceLoader.exists(AUDIO_PATH):
+		push_warning("Recorded engine sound is not present; engine audio remains silent.")
+		return
+	var engine_stream := load(AUDIO_PATH) as AudioStreamOggVorbis
+	if engine_stream == null:
+		push_warning("Recorded engine sound could not be loaded.")
+		return
+	engine_stream.loop = true
+	engine_audio = AudioStreamPlayer3D.new()
+	engine_audio.name = "Recorded_Engine_Audio"
+	engine_audio.stream = engine_stream
+	engine_audio.position = Vector3(0.0, 0.55, 0.0)
+	engine_audio.unit_size = 8.0
+	engine_audio.max_distance = 55.0
+	engine_audio.volume_db = -14.0
+	visual_root.add_child(engine_audio)
+	engine_audio.play()
+	print("Loaded recorded engine sound: ", AUDIO_PATH)
 
 func _load_imported_vehicle() -> void:
 	const MODEL_PATH := "res://assets/vehicles/spectral_gt_rs_game_ready.glb"
