@@ -176,7 +176,7 @@ func _physics_process(delta: float) -> void:
 	local_velocity.z = move_toward(local_velocity.z, -speed, (grip * 1.6) * delta)
 	yaw_rate_state += yaw_acceleration_from_tyres * delta
 	# Tyre self-aligning and chassis damping prevent yaw from persisting after steering input ends.
-	yaw_rate_state *= exp(-_calculate_drift_yaw_damping(front_mu, rear_mu) * delta)
+	yaw_rate_state *= exp(-_calculate_drift_yaw_damping(front_mu, rear_mu, rear_slip_angle) * delta)
 	yaw_rate_state = clampf(yaw_rate_state, -1.8, 1.8)
 	if absf(yaw_rate_state) > 0.0005:
 		rotate_y(yaw_rate_state * delta)
@@ -300,20 +300,25 @@ func _calculate_lateral_grip_limit(mu: float, normal_load: float, longitudinal_a
 	return maxf(normal_load, 0.0) * safe_mu * sqrt(1.0 - longitudinal_utilization * longitudinal_utilization)
 
 
-func _calculate_drift_yaw_damping(front_mu: float, rear_mu: float) -> float:
-	# Rear grip governs how quickly the car settles after a slide.
-	# A handbrake-induced rear grip loss allows controlled rotation; grip recovery restores damping.
-	return clampf(0.45 + maxf(front_mu, 0.0) * 0.25 + maxf(rear_mu, 0.0) * 0.35, 0.35, 1.15)
+func _calculate_drift_yaw_damping(front_mu: float, rear_mu: float, rear_slip_angle: float = 0.0) -> float:
+	# Low rear grip preserves controllable rotation. As grip returns during an existing slide,
+	# slip-aware damping adds a gentle settling force instead of snapping the car straight.
+	var base_damping := 0.45 + maxf(front_mu, 0.0) * 0.25 + maxf(rear_mu, 0.0) * 0.35
+	var grip_restoration := clampf((rear_mu - 0.2) / 0.7, 0.0, 1.0)
+	var remaining_slide := clampf(absf(rear_slip_angle) / 0.5, 0.0, 1.0)
+	return clampf(base_damping + grip_restoration * remaining_slide * 0.22, 0.35, 1.4)
 
 func _validate_drift_yaw_recovery() -> void:
 	var normal_damping := _calculate_drift_yaw_damping(1.0, 1.0)
 	var handbrake_damping := _calculate_drift_yaw_damping(1.0, 0.2)
 	var recovered_damping := _calculate_drift_yaw_damping(1.0, 0.9)
-	var valid := handbrake_damping < normal_damping and recovered_damping > handbrake_damping and recovered_damping <= normal_damping
+	var slide_recovery_damping := _calculate_drift_yaw_damping(1.0, 0.9, 0.5)
+	var valid := handbrake_damping < normal_damping and recovered_damping > handbrake_damping and recovered_damping <= normal_damping and slide_recovery_damping > recovered_damping
 	if not valid:
-		push_error("Drift yaw recovery test failed: reduced rear grip must loosen rotation and restored grip must increase damping")
+		push_error("Drift yaw recovery test failed: rear grip restoration must progressively settle an existing slide")
 	else:
 		print("Drift yaw recovery test passed: handbrake rear-grip loss allows rotation and restored grip progressively settles yaw")
+		print("Slip-aware drift recovery test passed: returning rear grip adds smooth yaw damping while lateral slide remains")
 
 func _validate_combined_tyre_grip() -> void:
 	const TEST_MU := 1.0
