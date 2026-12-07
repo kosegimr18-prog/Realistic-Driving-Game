@@ -4,6 +4,7 @@ const CAR_SCRIPT = preload("res://scripts/car_controller.gd")
 var car: CharacterBody3D
 var camera: Camera3D
 var camera_offset := Vector3(0, 5.2, 10.5)
+var speed_label: Label
 
 func _ready() -> void:
 	_setup_input()
@@ -15,7 +16,11 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if is_instance_valid(car) and is_instance_valid(camera):
 		var target := car.global_position + car.global_transform.basis * camera_offset
-		camera.global_position = camera.global_position.lerp(target, 1.0 - exp(-4.0 * delta))
+		var follow_speed := 4.0 + min(abs(float(car.get("speed"))) * 0.035, 1.5)
+		camera.global_position = camera.global_position.lerp(target, 1.0 - exp(-follow_speed * delta))
+		if is_instance_valid(speed_label):
+			var kmh := int(abs(float(car.get("speed"))) * 3.6)
+			speed_label.text = "SPEED  %03d km/h     %s" % [kmh, "R" if float(car.get("speed")) < -0.2 else "D"]
 		camera.look_at(car.global_position + Vector3(0, 1.0, 0), Vector3.UP)
 
 func _setup_input() -> void:
@@ -57,6 +62,7 @@ func _build_environment() -> void:
 		_make_box(Vector3(side * 6.35, 0.03, 0), Vector3(0.22, 0.08, 180), Color(0.92, 0.9, 0.75), false)
 	for z in range(-85, 90, 10):
 		_make_box(Vector3(0, 0.045, z), Vector3(0.16, 0.025, 4.0), Color(0.95, 0.88, 0.55), false)
+	_build_street_props()
 	for i in range(18):
 		var z := -82.0 + float(i) * 9.5
 		for side in [-1, 1]:
@@ -64,6 +70,39 @@ func _build_environment() -> void:
 			var width := 5.0 + float((i * 3) % 4)
 			var building_color := Color(0.34 + float(i % 4) * 0.07, 0.36, 0.4 + float(i % 3) * 0.06)
 			_make_box(Vector3(side * (12.0 + width * 0.5), height * 0.5, z), Vector3(width, height, 6.5), building_color, true)
+
+func _build_street_props() -> void:
+	for i in range(16):
+		var z := -78.0 + float(i) * 10.0
+		for side in [-1, 1]:
+			var x := float(side) * 8.2
+			_make_box(Vector3(x, 2.2, z), Vector3(0.12, 4.4, 0.12), Color(0.2, 0.21, 0.22), false)
+			_make_box(Vector3(x - float(side) * 0.55, 4.35, z), Vector3(1.2, 0.12, 0.12), Color(0.2, 0.21, 0.22), false)
+			_make_box(Vector3(x - float(side) * 1.05, 4.2, z), Vector3(0.5, 0.16, 0.28), Color(0.95, 0.83, 0.55), false)
+	for i in range(12):
+		var z := -72.0 + float(i) * 13.0
+		for side in [-1, 1]:
+			var trunk := MeshInstance3D.new()
+			var trunk_mesh := CylinderMesh.new()
+			trunk_mesh.top_radius = 0.18
+			trunk_mesh.bottom_radius = 0.25
+			trunk_mesh.height = 2.2
+			trunk.mesh = trunk_mesh
+			trunk.position = Vector3(float(side) * 10.5, 1.1, z)
+			var bark := StandardMaterial3D.new()
+			bark.albedo_color = Color(0.28, 0.16, 0.09)
+			trunk.material_override = bark
+			add_child(trunk)
+			var crown := MeshInstance3D.new()
+			var crown_mesh := SphereMesh.new()
+			crown_mesh.radius = 1.15
+			crown_mesh.height = 2.3
+			crown.mesh = crown_mesh
+			crown.position = Vector3(float(side) * 10.5, 2.7, z)
+			var leaves := StandardMaterial3D.new()
+			leaves.albedo_color = Color(0.12, 0.32 + float(i % 3) * 0.035, 0.14)
+			crown.material_override = leaves
+			add_child(crown)
 
 func _make_box(pos: Vector3, size: Vector3, color: Color, solid: bool) -> void:
 	var mesh_instance := MeshInstance3D.new()
@@ -103,10 +142,11 @@ func _build_camera() -> void:
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	var speed_label := Label.new()
-	speed_label.text = "DRIVE TEST  |  W/A/S/D or touch controls"
+	speed_label = Label.new()
+	speed_label.text = "SPEED  000 km/h     D"
 	speed_label.position = Vector2(22, 18)
-	speed_label.add_theme_font_size_override("font_size", 22)
+	speed_label.add_theme_font_size_override("font_size", 26)
+	speed_label.add_theme_color_override("font_color", Color(1.0, 0.96, 0.82))
 	layer.add_child(speed_label)
 
 	_make_touch_button(layer, "◀", Vector2(28, -125), Vector2(82, 82), "steer_left")
