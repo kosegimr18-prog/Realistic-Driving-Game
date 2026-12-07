@@ -188,6 +188,10 @@ jobs:
             echo "Chase camera look-ahead validation failed."
             exit 1
           fi
+          if ! grep -F "Camera rotation smoothing test passed: chase, hood and cockpit views ease toward their look targets without abrupt snapping" runtime-check.log; then
+            echo "Camera orientation smoothing validation failed."
+            exit 1
+          fi
           if ! grep -F "Reverse lamp logic test passed: rear white lights activate only in reverse" runtime-check.log; then
             echo "Reverse lamp state validation failed."
             exit 1
