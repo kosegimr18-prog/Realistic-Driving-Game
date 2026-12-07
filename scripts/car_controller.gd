@@ -197,7 +197,8 @@ func _load_imported_vehicle() -> void:
 		push_warning("Imported vehicle root is not Node3D; using the built-in fallback car.")
 		return
 	for fallback_part in visual_root.get_children():
-		fallback_part.visible = false
+		if fallback_part is VisualInstance3D:
+			(fallback_part as VisualInstance3D).visible = false
 	imported_vehicle.name = "CC0_Realistic_Vehicle"
 	# Source model faces +X; the game road direction is -Z.
 	imported_vehicle.rotation.y = PI / 2.0
