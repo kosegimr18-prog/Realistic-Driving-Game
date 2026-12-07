@@ -193,6 +193,7 @@ jobs:
           fi
           grep -F "Loaded CC0 city models: 30" runtime-check.log
           grep -F "Animated sidewalk pedestrians: 8" runtime-check.log
+          grep -F "Dynamic day-night cycle: animated sky, ambient light, fog and sun over 12 minutes" runtime-check.log
 
       - name: Export debug APK
         run: |
