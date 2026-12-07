@@ -776,10 +776,10 @@ func _build_urban_lots() -> void:
 			if lot_index % 3 == 0:
 				for bay in range(5):
 					var bay_x := float(block_x) - 20.0 + float(bay) * 10.0
-					parking_marks.append(Transform3D(Basis(), Vector3(bay_x - 4.7, 0.055, float(block_z) + 19.5)))
-					parking_marks.append(Transform3D(Basis(), Vector3(bay_x + 4.7, 0.055, float(block_z) + 19.5)))
-					parking_marks.append(Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(bay_x, 0.055, float(block_z) + 14.8)))
-					wheel_stop_marks.append(Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(bay_x, 0.13, float(block_z) + 14.0)))
+					parking_marks.append(Transform3D(Basis(), Vector3(bay_x - 4.7, 0.055, float(block_z) - 22.0)))
+					parking_marks.append(Transform3D(Basis(), Vector3(bay_x + 4.7, 0.055, float(block_z) - 22.0)))
+					parking_marks.append(Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(bay_x, 0.055, float(block_z) - 26.7)))
+					wheel_stop_marks.append(Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(bay_x, 0.13, float(block_z) - 27.5)))
 			lot_index += 1
 	_add_box_multimesh("Urban_Lot_Curb_Details", Vector3(0.16, 0.035, 63.0), Color(0.53, 0.54, 0.53), curb_marks)
 	_add_box_multimesh("Urban_Parking_Bay_Marks", Vector3(0.12, 0.025, 9.4), Color(0.84, 0.85, 0.82), parking_marks)
@@ -811,11 +811,11 @@ func _build_parked_vehicles() -> void:
 				for bay_index in [1, 3]:
 					var vehicle_root := Node3D.new()
 					vehicle_root.name = "Parked_Vehicle_%02d" % parked_count
-					vehicle_root.position = Vector3(float(block_x) - 20.0 + float(bay_index) * 10.0, 0.12, float(block_z) + 19.5)
+					vehicle_root.position = Vector3(float(block_x) - 20.0 + float(bay_index) * 10.0, 0.12, float(block_z) - 22.0)
 					var imported_vehicle := parked_scenes[parked_count % parked_scenes.size()].instantiate() as Node3D
 					if imported_vehicle != null:
 						imported_vehicle.name = "Static_CC0_Parked_Model"
-						imported_vehicle.rotation.y = PI
+						imported_vehicle.rotation.y = 0.0
 						imported_vehicle.scale = Vector3.ONE * 2.35
 						_disable_city_collisions(imported_vehicle)
 						vehicle_root.add_child(imported_vehicle)
@@ -849,7 +849,7 @@ func _build_real_city_assets() -> void:
 			var first_index := (block_index * 3) % model_paths.size()
 			var second_index := (block_index * 3 + 1) % model_paths.size()
 			_spawn_city_model(model_paths[first_index], Vector3(float(block_x) - 16.0, 0.0, float(block_z)), model_scales[first_index], float((block_index % 4) * 0.5))
-			_spawn_city_model(model_paths[second_index], Vector3(float(block_x) + 16.0, 0.0, float(block_z) + 14.0), model_scales[second_index], float(((block_index + 2) % 4) * 0.5))
+			_spawn_city_model(model_paths[second_index], Vector3(float(block_x) + 16.0, 0.0, float(block_z) - 27.5), model_scales[second_index], float(((block_index + 2) % 4) * 0.5))
 			block_index += 1
 
 	# A small downtown cluster gives the center skyline a distinct silhouette.
