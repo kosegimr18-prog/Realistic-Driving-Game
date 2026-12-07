@@ -166,6 +166,7 @@ jobs:
           fi
           grep -F "Loaded CC0 engine loop layers: 6" runtime-check.log
           grep -F "hub-centered wheel rigs: 4 | steerable front hubs: 2 | imported cockpit steering pivot: true | cockpit wheel present: true" runtime-check.log
+          grep -F "Independent suspension raycasts: 4 | spring-damper wheel mounts: 4" runtime-check.log
           grep -F "Loaded CC0 city models: 30" runtime-check.log
 
       - name: Export debug APK
