@@ -183,8 +183,19 @@ func _spawn_city_model(model_path: String, world_position: Vector3, model_scale:
 	model_instance.position = world_position
 	model_instance.scale = Vector3.ONE * model_scale
 	model_instance.rotation.y = yaw
+	# Decorative city assets must never import hidden fence/wall colliders onto a driveable road.
+	_disable_city_collisions(model_instance)
 	add_child(model_instance)
 	city_model_count += 1
+
+func _disable_city_collisions(root: Node) -> void:
+	for child in root.get_children():
+		if child is CollisionObject3D:
+			var collision_object := child as CollisionObject3D
+			collision_object.collision_layer = 0
+			collision_object.collision_mask = 0
+		_disable_city_collisions(child)
+
 func _add_box_multimesh(node_name: String, box_size: Vector3, color: Color, transforms: Array[Transform3D]) -> void:
 	if transforms.is_empty():
 		return
