@@ -163,32 +163,6 @@ func _build_city_details() -> void:
 	_add_box_multimesh("Zebra_Crossings", Vector3(0.56, 0.025, 3.8), Color(0.84, 0.85, 0.82), crossing_transforms)
 	_add_box_multimesh("Crossing_Stop_Lines", Vector3(11.2, 0.025, 0.16), Color(0.92, 0.88, 0.7), stopline_transforms)
 
-	var cool_windows: Array[Transform3D] = []
-	var warm_windows: Array[Transform3D] = []
-	var shopfronts: Array[Transform3D] = []
-	var shop_signs: Array[Transform3D] = []
-	for i in range(52):
-		var z := -245.0 + float(i) * 9.5
-		for side in [-1, 1]:
-			var height := 5.0 + float((i * 7 + side * 3) % 8)
-			for floor_index in range(1, 5):
-				var window_y := 1.25 + float(floor_index) * 2.0
-				if window_y < height - 0.35:
-					for bay in [-1, 0, 1]:
-						var window_z := z + float(bay) * 1.75
-						var window_transform := Transform3D(Basis(), Vector3(float(side) * 12.07, window_y, window_z))
-						if i % 4 == 0:
-							warm_windows.append(window_transform)
-						else:
-							cool_windows.append(window_transform)
-			shopfronts.append(Transform3D(Basis(), Vector3(float(side) * 12.075, 1.05, z)))
-			shop_signs.append(Transform3D(Basis(), Vector3(float(side) * 12.04, 2.02, z)))
-
-	_add_box_multimesh("Cool_Facade_Windows", Vector3(0.045, 0.92, 1.12), Color(0.24, 0.39, 0.48), cool_windows)
-	_add_box_multimesh("Warm_Facade_Windows", Vector3(0.045, 0.92, 1.12), Color(0.78, 0.66, 0.39), warm_windows)
-	_add_box_multimesh("Shopfront_Glass", Vector3(0.05, 1.75, 2.7), Color(0.055, 0.085, 0.095), shopfronts)
-	_add_box_multimesh("Shop_Sign_Bands", Vector3(0.07, 0.12, 2.85), Color(0.76, 0.56, 0.24), shop_signs)
-
 func _add_box_multimesh(node_name: String, box_size: Vector3, color: Color, transforms: Array[Transform3D]) -> void:
 	if transforms.is_empty():
 		return
