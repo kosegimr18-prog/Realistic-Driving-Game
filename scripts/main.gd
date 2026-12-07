@@ -93,6 +93,7 @@ func _ready() -> void:
 	_validate_speed_camera_fov()
 	_validate_chase_look_ahead()
 	_validate_camera_rotation_smoothing()
+	_validate_camera_obstruction_distance()
 	_apply_graphics_quality()
 	print("Weather system: selectable sunny, cloudy, rain, fog and storm presets")
 	print("Graphics settings: four runtime quality presets with shadow, fog and particle scaling")
@@ -146,9 +147,11 @@ func _process(delta: float) -> void:
 			var hood_look := car.global_position + car.global_transform.basis * Vector3(0.0, 1.2, -24.0)
 			_smooth_camera_look_at(hood_look, delta, 12.0)
 		else:
-			var target := car.global_position + car.global_transform.basis * camera_offset
+			var camera_focus := car.global_position + Vector3(0.0, 1.0, 0.0)
+			var desired_camera_position := car.global_position + car.global_transform.basis * camera_offset
+			var safe_camera_position := _resolve_camera_obstruction(camera_focus, desired_camera_position)
 			var follow_speed: float = 4.0 + minf(abs(float(car.get("speed"))) * 0.035, 1.5)
-			camera.global_position = camera.global_position.lerp(target, 1.0 - exp(-follow_speed * delta))
+			camera.global_position = camera.global_position.lerp(safe_camera_position, 1.0 - exp(-follow_speed * delta))
 			var chase_look_ahead := _calculate_chase_look_ahead(float(car.get("speed")))
 			var chase_look_target := car.global_position + Vector3(0.0, 1.0, 0.0) + car.global_transform.basis * Vector3(0.0, 0.0, -chase_look_ahead)
 			_smooth_camera_look_at(chase_look_target, delta, 8.0)
@@ -1531,6 +1534,32 @@ func _validate_chase_look_ahead() -> void:
 		push_error("Chase camera look-ahead test failed: focus distance must increase smoothly with speed and remain capped")
 	else:
 		print("Chase camera look-ahead test passed: chase view focuses along forward or reverse travel direction as speed rises")
+
+func _calculate_camera_obstruction_distance(hit_distance: float) -> float:
+	return maxf(hit_distance - 0.35, 0.45)
+
+func _validate_camera_obstruction_distance() -> void:
+	var clear_path_distance := _calculate_camera_obstruction_distance(20.0)
+	var close_obstacle_distance := _calculate_camera_obstruction_distance(3.0)
+	var very_close_obstacle_distance := _calculate_camera_obstruction_distance(0.2)
+	if absf(clear_path_distance - 19.65) > 0.01 or absf(close_obstacle_distance - 2.65) > 0.01 or absf(very_close_obstacle_distance - 0.45) > 0.01:
+		push_error("Camera obstruction distance test failed: camera must keep a safety margin and avoid crossing the focus point")
+	else:
+		print("Camera obstruction distance test passed: collision response keeps a safe margin and minimum viewing distance")
+
+func _resolve_camera_obstruction(focus_position: Vector3, desired_position: Vector3) -> Vector3:
+	if not is_instance_valid(car):
+		return desired_position
+	var ray_query := PhysicsRayQueryParameters3D.create(focus_position, desired_position)
+	ray_query.exclude = [car.get_rid()]
+	ray_query.collision_mask = 1
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray_query)
+	if hit.is_empty():
+		return desired_position
+	var hit_position: Vector3 = hit["position"]
+	var direction := (desired_position - focus_position).normalized()
+	var safe_distance := _calculate_camera_obstruction_distance(focus_position.distance_to(hit_position))
+	return focus_position + direction * safe_distance
 
 func _calculate_camera_rotation_blend(delta: float, response: float) -> float:
 	return clampf(1.0 - exp(-maxf(response, 0.0) * maxf(delta, 0.0)), 0.0, 1.0)
