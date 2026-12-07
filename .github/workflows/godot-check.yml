@@ -191,7 +191,7 @@ jobs:
             echo "The rain weather system did not initialize."
             exit 1
           fi
-          if ! grep -F "Vehicle damage system: collision impact damage and reduced engine performance" runtime-check.log; then
+          if ! grep -F "Vehicle damage system: impact-based condition, reduced engine power, braking and tyre grip" runtime-check.log; then
             echo "The vehicle collision damage system did not initialize."
             exit 1
           fi
