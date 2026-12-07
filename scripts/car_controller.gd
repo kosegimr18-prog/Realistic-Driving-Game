@@ -100,8 +100,9 @@ func _physics_process(delta: float) -> void:
 	speed = -actual_local_velocity.z
 	visual_steer = move_toward(visual_steer, steer_input, delta * 5.0)
 	visual_root.rotation.z = lerp(visual_root.rotation.z, -visual_steer * (0.075 if handbrake else 0.045), 1.0 - exp(-5.0 * delta))
+	var wheel_steering_angle: float = visual_steer * lerpf(0.48, 0.14, speed_ratio)
 	if is_instance_valid(steering_wheel_visual):
-		steering_wheel_visual.rotation.z = visual_steer * 0.55
+		steering_wheel_visual.rotation.z = visual_steer * 1.9
 	for lamp_material in brake_lamp_materials:
 		lamp_material.emission_energy_multiplier = 1.8 if brake_pressed or Input.get_action_strength("brake") > 0.1 or handbrake else 0.18
 	if not engine_audio_players.is_empty():
@@ -132,14 +133,14 @@ func _physics_process(delta: float) -> void:
 	for wheel in wheel_nodes:
 		wheel.rotate_x(speed * delta / 0.38)
 	for wheel in front_wheels:
-		wheel.rotation.y = -visual_steer * 0.32
+		wheel.rotation.y = -wheel_steering_angle
 	# Each imported wheel assembly now rotates around a pivot at the hub, not each mesh's origin.
 	for wheel_pivot in imported_wheel_spin_pivots:
 		wheel_pivot.rotate_object_local(Vector3(0.0, 0.0, 1.0), speed * delta / 0.405)
 	for steer_pivot in imported_front_steer_pivots:
-		steer_pivot.rotation.y = visual_steer * 0.38
+		steer_pivot.rotation.y = wheel_steering_angle
 	if is_instance_valid(imported_steering_pivot):
-		imported_steering_pivot.rotation.z = visual_steer * 0.58
+		imported_steering_pivot.rotation.z = visual_steer * 1.9
 
 func _build_vehicle() -> void:
 	var collider := CollisionShape3D.new()
