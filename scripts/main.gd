@@ -18,6 +18,12 @@ var asphalt_material: StandardMaterial3D
 var environment_resource: Environment
 var sky_material_resource: ProceduralSkyMaterial
 var sun_light: DirectionalLight3D
+var rain_particles: GPUParticles3D
+var rain_material: ParticleProcessMaterial
+var base_asphalt_roughness := 0.94
+var weather_clock := 0.0
+var weather_is_raining := false
+const WEATHER_CYCLE_DURATION := 300.0
 var day_cycle_seconds := 0.0
 const DAY_CYCLE_DURATION := 720.0
 var traffic_signal_clock := 0.0
@@ -46,6 +52,7 @@ func _ready() -> void:
 	randomize()
 	_setup_input()
 	_build_environment()
+	_build_weather_system()
 	print("Dynamic day-night cycle: animated sky, ambient light, fog and sun over 12 minutes")
 	_build_traffic_signals()
 	_build_pedestrians()
@@ -56,10 +63,16 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_update_day_night_cycle(delta)
+	_update_weather(delta)
 	_update_traffic_signals(delta)
 	_update_pedestrians(delta)
 	_update_traffic(delta)
 	if is_instance_valid(car) and is_instance_valid(camera):
+		if is_instance_valid(rain_particles):
+			rain_particles.global_position = car.global_position + Vector3(0.0, 11.0, 0.0)
+		if car.get("grip") != null:
+			car.set("grip", 8.5 if not weather_is_raining else 6.2)
+			car.set("handbrake_grip", 1.8 if not weather_is_raining else 1.35)
 		if camera_mode == 1:
 			# Driver eye point sits behind the steering wheel and above the dashboard.
 			var cockpit_eye := car.global_transform * Vector3(0.34, 1.58, 0.48)
@@ -150,6 +163,49 @@ func _build_environment() -> void:
 	_build_city_details()
 	_build_city_grid()
 
+
+func _build_weather_system() -> void:
+	rain_particles = GPUParticles3D.new()
+	rain_particles.name = "Rainfall"
+	rain_particles.amount = 700
+	rain_particles.lifetime = 1.15
+	rain_particles.explosiveness = 0.0
+	rain_particles.emitting = false
+	rain_particles.visibility_aabb = AABB(Vector3(-24.0, -14.0, -24.0), Vector3(48.0, 30.0, 48.0))
+	rain_material = ParticleProcessMaterial.new()
+	rain_material.direction = Vector3(0.0, -1.0, 0.0)
+	rain_material.spread = 7.0
+	rain_material.initial_velocity_min = 18.0
+	rain_material.initial_velocity_max = 25.0
+	rain_material.gravity = Vector3(0.0, -9.8, 0.0)
+	rain_material.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	rain_material.emission_box_extents = Vector3(19.0, 9.0, 19.0)
+	rain_particles.process_material = rain_material
+	var rain_mesh := BoxMesh.new()
+	rain_mesh.size = Vector3(0.018, 0.42, 0.018)
+	var rain_visual := StandardMaterial3D.new()
+	rain_visual.albedo_color = Color(0.58, 0.72, 0.86, 0.62)
+	rain_visual.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rain_visual.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rain_mesh.material = rain_visual
+	rain_particles.draw_pass_1 = rain_mesh
+	add_child(rain_particles)
+	print("Weather system: GPU rain particles and wet-road grip response")
+
+func _update_weather(delta: float) -> void:
+	weather_clock = fposmod(weather_clock + delta, WEATHER_CYCLE_DURATION)
+	# Clear conditions for the first 180 seconds, followed by a 120-second rain period.
+	var should_rain := weather_clock >= 180.0
+	if should_rain != weather_is_raining:
+		weather_is_raining = should_rain
+		if is_instance_valid(rain_particles):
+			rain_particles.emitting = weather_is_raining
+		if is_instance_valid(asphalt_material):
+			asphalt_material.roughness = 0.48 if weather_is_raining else base_asphalt_roughness
+			asphalt_material.metallic = 0.12 if weather_is_raining else 0.015
+		if is_instance_valid(environment_resource):
+			environment_resource.fog_density = 0.0032 if weather_is_raining else 0.0018
+		print("Weather changed: ", "rain" if weather_is_raining else "clear")
 
 func _update_day_night_cycle(delta: float) -> void:
 	if not is_instance_valid(environment_resource) or not is_instance_valid(sky_material_resource) or not is_instance_valid(sun_light):
