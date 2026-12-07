@@ -18,6 +18,7 @@ var right_pressed := false
 var handbrake_pressed := false
 var visual_root: Node3D
 var cockpit_root: Node3D
+var cockpit_wheel_fallback_root: Node3D
 var wheel_nodes: Array[MeshInstance3D] = []
 var front_wheels: Array[MeshInstance3D] = []
 var visual_steer := 0.0
@@ -268,6 +269,8 @@ func _load_imported_vehicle() -> void:
 	imported_front_steer_pivots.clear()
 	_build_imported_wheel_rigs(imported_vehicle)
 	_build_imported_steering_rig(imported_vehicle)
+	if is_instance_valid(imported_steering_pivot) and is_instance_valid(cockpit_wheel_fallback_root):
+		cockpit_wheel_fallback_root.visible = false
 	for fallback_part in visual_root.get_children():
 		if fallback_part is VisualInstance3D:
 			(fallback_part as VisualInstance3D).visible = false
@@ -347,6 +350,9 @@ func _build_cockpit() -> void:
 	cockpit_root = Node3D.new()
 	cockpit_root.name = "Visible_Cockpit_Details"
 	visual_root.add_child(cockpit_root)
+	cockpit_wheel_fallback_root = Node3D.new()
+	cockpit_wheel_fallback_root.name = "Fallback_Steering_Wheel"
+	cockpit_root.add_child(cockpit_wheel_fallback_root)
 	_add_cockpit_box(Vector3(1.48, 0.22, 0.48), Vector3(0, 1.17, -0.78), Color(0.025, 0.032, 0.04), 0.18)
 	_add_cockpit_box(Vector3(0.64, 0.12, 0.3), Vector3(0.42, 1.28, -0.77), Color(0.008, 0.014, 0.02), 0.08)
 	_add_cockpit_box(Vector3(0.48, 0.035, 0.19), Vector3(0.42, 1.355, -0.78), Color(0.025, 0.2, 0.25), 0.25, true)
@@ -386,10 +392,10 @@ func _build_cockpit() -> void:
 	leather.albedo_color = Color(0.012, 0.014, 0.018)
 	leather.roughness = 0.42
 	steering_wheel.material_override = leather
-	cockpit_root.add_child(steering_wheel)
-	_add_cockpit_box(Vector3(0.13, 0.13, 0.12), Vector3(0.48, 1.2, -0.43), Color(0.12, 0.13, 0.14), 0.7)
-	_add_cockpit_box(Vector3(0.32, 0.045, 0.045), Vector3(0.48, 1.2, -0.43), Color(0.16, 0.17, 0.18), 0.72)
-	_add_cockpit_box(Vector3(0.045, 0.26, 0.045), Vector3(0.48, 1.2, -0.43), Color(0.16, 0.17, 0.18), 0.72)
+	cockpit_wheel_fallback_root.add_child(steering_wheel)
+	_add_cockpit_box(Vector3(0.13, 0.13, 0.12), Vector3(0.48, 1.2, -0.43), Color(0.12, 0.13, 0.14), 0.7, false, cockpit_wheel_fallback_root)
+	_add_cockpit_box(Vector3(0.32, 0.045, 0.045), Vector3(0.48, 1.2, -0.43), Color(0.16, 0.17, 0.18), 0.72, false, cockpit_wheel_fallback_root)
+	_add_cockpit_box(Vector3(0.045, 0.26, 0.045), Vector3(0.48, 1.2, -0.43), Color(0.16, 0.17, 0.18), 0.72, false, cockpit_wheel_fallback_root)
 
 	_add_cockpit_box(Vector3(0.12, 0.24, 0.12), Vector3(0.18, 0.92, -0.38), Color(0.07, 0.075, 0.08), 0.55)
 	_add_cockpit_box(Vector3(0.22, 0.07, 0.2), Vector3(0.18, 1.04, -0.38), Color(0.16, 0.17, 0.18), 0.72)
@@ -410,7 +416,7 @@ func _build_brake_lamps() -> void:
 		visual_root.add_child(lamp)
 		brake_lamp_materials.append(material)
 
-func _add_cockpit_box(size: Vector3, pos: Vector3, color: Color, metallic_value: float, emissive: bool = false) -> void:
+func _add_cockpit_box(size: Vector3, pos: Vector3, color: Color, metallic_value: float, emissive: bool = false, parent: Node3D = null) -> void:
 	var part := MeshInstance3D.new()
 	var part_mesh := BoxMesh.new()
 	part_mesh.size = size
@@ -425,7 +431,8 @@ func _add_cockpit_box(size: Vector3, pos: Vector3, color: Color, metallic_value:
 		material.emission = color
 		material.emission_energy_multiplier = 0.8
 	part.material_override = material
-	cockpit_root.add_child(part)
+	var target_parent := cockpit_root if parent == null else parent
+	target_parent.add_child(part)
 
 func set_control(action: String, pressed: bool) -> void:
 	match action:
