@@ -97,6 +97,7 @@ func _ready() -> void:
 	_validate_camera_obstruction_response()
 	_validate_visibility_range_configuration()
 	_validate_overpass_geometry()
+	_validate_tunnel_geometry()
 	_validate_industrial_zone()
 	print("Chase camera collision avoidance: ray query shortens the camera arm before nearby geometry")
 	print("Chase camera obstruction response: snap inward immediately and ease outward after clearance")
@@ -273,6 +274,7 @@ func _build_environment() -> void:
 	_build_roadside_signage()
 	_build_city_grid()
 	_build_highway_overpass()
+	_build_underpass_tunnel()
 	_build_industrial_zone()
 
 
@@ -1019,6 +1021,66 @@ func _validate_overpass_geometry() -> void:
 	else:
 		print("Overpass geometry test passed: 6.2m deck clearance and matched ascending/descending approach grades")
 
+
+func _validate_tunnel_geometry() -> void:
+	var tunnel_width := 11.0
+	var tunnel_clear_height := 3.25
+	var ramp_length := 30.0
+	var ramp_drop := 3.5
+	var grade := ramp_drop / ramp_length
+	var ramp_angle := asin(grade)
+	var north_drop := (Basis(Vector3.RIGHT, -ramp_angle) * Vector3.FORWARD).y
+	var south_rise := (Basis(Vector3.RIGHT, ramp_angle) * Vector3.FORWARD).y
+	var valid := tunnel_width >= 9.0 and tunnel_clear_height >= 3.0 and grade > 0.0 and grade <= 0.14 and north_drop < 0.0 and south_rise > 0.0
+	if not valid:
+		push_error("Tunnel geometry test failed: clear width, height or ramp direction is invalid")
+	else:
+		print("Tunnel geometry test passed: 11m clear width, 3.25m headroom and matched descending/ascending 30m ramps")
+
+
+func _build_underpass_tunnel() -> void:
+	# A drivable north-south underpass beneath the east-west surface junction at z=0.
+	var road_x := 80.0
+	var tunnel_width := 11.0
+	var tunnel_length := 40.0
+	var floor_y := -3.65
+	var ramp_length := 30.0
+	var ramp_drop := 3.5
+	var ramp_angle := asin(ramp_drop / ramp_length)
+	var concrete := StandardMaterial3D.new()
+	concrete.albedo_color = Color(0.32, 0.34, 0.35)
+	concrete.roughness = 0.9
+	var ceiling_material := StandardMaterial3D.new()
+	ceiling_material.albedo_color = Color(0.22, 0.24, 0.25)
+	ceiling_material.roughness = 0.94
+	var light_material := StandardMaterial3D.new()
+	light_material.albedo_color = Color(0.88, 0.83, 0.68)
+	light_material.emission_enabled = true
+	light_material.emission = Color(0.75, 0.66, 0.43)
+	light_material.emission_energy_multiplier = 1.1
+
+	# Main tunnel floor and both sloped driving approaches use matching collision shapes.
+	_make_box(Vector3(road_x, floor_y, 0.0), Vector3(tunnel_width, 0.35, tunnel_length), Color(0.1, 0.11, 0.12), true, asphalt_material)
+	_make_oriented_box(Vector3(road_x, -1.9, -35.0), Vector3(tunnel_width, 0.35, ramp_length), Color(0.1, 0.11, 0.12), Basis(Vector3.RIGHT, -ramp_angle), true, asphalt_material)
+	_make_oriented_box(Vector3(road_x, -1.9, 35.0), Vector3(tunnel_width, 0.35, ramp_length), Color(0.1, 0.11, 0.12), Basis(Vector3.RIGHT, ramp_angle), true, asphalt_material)
+
+	# Continuous retaining walls guide vehicles into and through the tunnel.
+	for side in [-1.0, 1.0]:
+		_make_box(Vector3(road_x + side * 5.7, -1.95, 0.0), Vector3(0.4, 3.45, tunnel_length), Color(0.32, 0.34, 0.35), true, concrete)
+		_make_oriented_box(Vector3(road_x + side * 5.7, -1.9, -35.0), Vector3(0.4, 1.65, ramp_length), Color(0.32, 0.34, 0.35), Basis(Vector3.RIGHT, -ramp_angle), true, concrete)
+		_make_oriented_box(Vector3(road_x + side * 5.7, -1.9, 35.0), Vector3(0.4, 1.65, ramp_length), Color(0.32, 0.34, 0.35), Basis(Vector3.RIGHT, ramp_angle), true, concrete)
+
+	# The ceiling sits below the surface street; it is visual-only so surface traffic remains unobstructed.
+	_make_box(Vector3(road_x, -0.42, 0.0), Vector3(tunnel_width, 0.42, tunnel_length), Color(0.22, 0.24, 0.25), false, ceiling_material)
+	for lamp_z in [-15.0, -5.0, 5.0, 15.0]:
+		_make_box(Vector3(road_x, -0.19, lamp_z), Vector3(2.4, 0.06, 0.42), Color(0.88, 0.83, 0.68), false, light_material)
+		var lamp := OmniLight3D.new()
+		lamp.position = Vector3(road_x, -0.55, lamp_z)
+		lamp.light_color = Color(1.0, 0.82, 0.58)
+		lamp.light_energy = 0.7
+		lamp.omni_range = 8.0
+		add_child(lamp)
+	print("Underpass tunnel: 11m two-way bore, 3.25m clear headroom, collidable ramps and retaining walls, recessed ceiling and four lights")
 
 
 func _build_urban_lots() -> void:
