@@ -192,6 +192,10 @@ jobs:
             echo "The four traffic signal heads were not created."
             exit 1
           fi
+          if ! grep -F "Pedestrian crossing signals: 4 synchronized stop/walk heads" runtime-check.log; then
+            echo "The synchronized pedestrian crossing signals were not created."
+            exit 1
+          fi
           if ! grep -F "Animated sidewalk pedestrians: 8" runtime-check.log; then
             echo "The eight animated sidewalk pedestrians were not created."
             exit 1
