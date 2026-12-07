@@ -151,6 +151,10 @@ jobs:
             echo "Per-wheel turning speed calculation did not initialize."
             exit 1
           fi
+          if ! grep -F "Steering geometry: Ackermann inner and outer front wheel angles" runtime-check.log; then
+            echo "Ackermann steering geometry did not initialize."
+            exit 1
+          fi
           if ! grep -F "Loaded CC0 city models: 30" runtime-check.log; then
             echo "The expected CC0 city models did not all load in the main scene."
             exit 1
