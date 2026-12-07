@@ -46,6 +46,8 @@ var suspension_side_signs: Array[float] = []
 var suspension_contact_diagnostic_logged := false
 var vehicle_damage := 0.0
 var fuel_liters := 55.0
+var fallback_body_paint: MeshInstance3D
+var current_paint_color := Color(0.035, 0.22, 0.72)
 const FUEL_CAPACITY := 55.0
 var collision_damage_cooldown := 0.0
 var last_collision_impact := 0.0
@@ -308,6 +310,7 @@ func _build_vehicle() -> void:
 	paint.metallic = 0.62
 	paint.roughness = 0.24
 	body.material_override = paint
+	fallback_body_paint = body
 	visual_root.add_child(body)
 
 	var cabin := MeshInstance3D.new()
@@ -639,6 +642,38 @@ func _add_cockpit_box(size: Vector3, pos: Vector3, color: Color, metallic_value:
 	part.material_override = material
 	var target_parent := cockpit_root if parent == null else parent
 	target_parent.add_child(part)
+
+func apply_vehicle_customization(paint_color: Color, rim_color: Color) -> void:
+	current_paint_color = paint_color
+	if is_instance_valid(fallback_body_paint):
+		var fallback_material := StandardMaterial3D.new()
+		fallback_material.albedo_color = paint_color
+		fallback_material.metallic = 0.68
+		fallback_material.roughness = 0.22
+		fallback_body_paint.material_override = fallback_material
+	var imported_root := visual_root.find_child("CC0_Realistic_Vehicle", true, false)
+	if imported_root != null:
+		_apply_customization_recursive(imported_root, paint_color, rim_color)
+	print("Vehicle customization applied: metallic body paint and matching rim finish")
+
+func _apply_customization_recursive(node: Node, paint_color: Color, rim_color: Color) -> void:
+	if node is MeshInstance3D:
+		var mesh_node := node as MeshInstance3D
+		var part_name := mesh_node.name.to_lower()
+		var is_body_panel := false
+		for keyword in ["body", "hood", "door", "fender", "bumper", "roof", "trunk", "quarter", "bonnet", "side_panel"]:
+			if part_name.contains(keyword):
+				is_body_panel = true
+				break
+		var is_rim_part := part_name.contains("rim") or part_name.contains("spoke")
+		if is_body_panel or is_rim_part:
+			var finish := StandardMaterial3D.new()
+			finish.albedo_color = rim_color if is_rim_part else paint_color
+			finish.metallic = 0.82 if is_rim_part else 0.72
+			finish.roughness = 0.2 if is_rim_part else 0.24
+			mesh_node.material_override = finish
+	for child in node.get_children():
+		_apply_customization_recursive(child, paint_color, rim_color)
 
 func set_control(action: String, pressed: bool) -> void:
 	match action:
