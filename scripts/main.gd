@@ -9,6 +9,7 @@ var camera_button: Button
 var speed_label: Label
 var traffic_cars: Array[Node3D] = []
 var traffic_speeds: Array[float] = []
+var city_model_count := 0
 
 func _ready() -> void:
 	randomize()
@@ -132,6 +133,7 @@ func _build_real_city_assets() -> void:
 		_spawn_city_model("res://assets/city/glass_skyscraper_tower.glb", tower_position, 18.0, 0.0)
 	_spawn_city_model("res://assets/city/modern_gas_station.glb", Vector3(200.0, 0.0, 0.0), 10.0, 0.0)
 	_spawn_city_model("res://assets/city/car_dealership_showroom.glb", Vector3(-200.0, 0.0, 0.0), 10.0, PI)
+	print("Loaded CC0 city models: ", city_model_count)
 
 func _spawn_city_model(model_path: String, world_position: Vector3, model_scale: float, yaw: float) -> void:
 	if not ResourceLoader.exists(model_path):
@@ -149,6 +151,7 @@ func _spawn_city_model(model_path: String, world_position: Vector3, model_scale:
 	model_instance.scale = Vector3.ONE * model_scale
 	model_instance.rotation.y = yaw
 	add_child(model_instance)
+	city_model_count += 1
 func _add_box_multimesh(node_name: String, box_size: Vector3, color: Color, transforms: Array[Transform3D]) -> void:
 	if transforms.is_empty():
 		return
