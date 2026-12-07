@@ -287,6 +287,8 @@ func _build_imported_wheel_rigs(root: Node3D) -> void:
 		var spin_pivot := Node3D.new()
 		spin_pivot.name = axle_name + "_Hub_Spin_Pivot"
 		steer_pivot.add_child(spin_pivot)
+		# Preserve the tire mesh's authored orientation so local Z follows the true axle.
+		spin_pivot.global_transform = tire.global_transform
 		for part in wheel_parts:
 			part.reparent(spin_pivot, true)
 			imported_wheel_nodes.append(part)
@@ -310,7 +312,8 @@ func _build_imported_steering_rig(root: Node3D) -> void:
 	imported_steering_pivot = Node3D.new()
 	imported_steering_pivot.name = "Cockpit_Steering_Pivot"
 	root.add_child(imported_steering_pivot)
-	imported_steering_pivot.global_transform = Transform3D(root.global_transform.basis, wheel.global_position)
+	# The imported steering-wheel node already carries the steering-column orientation.
+	imported_steering_pivot.global_transform = wheel.global_transform
 	for part in steering_parts:
 		part.reparent(imported_steering_pivot, true)
 
