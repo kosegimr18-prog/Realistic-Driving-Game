@@ -64,6 +64,8 @@ var ns_green_lamps: Array[MeshInstance3D] = []
 var ew_red_lamps: Array[MeshInstance3D] = []
 var ew_amber_lamps: Array[MeshInstance3D] = []
 var ew_green_lamps: Array[MeshInstance3D] = []
+var pedestrian_stop_lamps: Array[MeshInstance3D] = []
+var pedestrian_walk_lamps: Array[MeshInstance3D] = []
 var pedestrian_roots: Array[Node3D] = []
 var pedestrian_left_legs: Array[Node3D] = []
 var pedestrian_right_legs: Array[Node3D] = []
@@ -1016,6 +1018,7 @@ func _build_traffic_signals() -> void:
 	for position in ew_positions:
 		_add_traffic_signal_head(position, false)
 	print("Built working traffic signal heads: ", traffic_signal_head_count)
+	print("Pedestrian crossing signals: ", pedestrian_walk_lamps.size(), " synchronized stop/walk heads")
 	_update_traffic_signals(0.0)
 
 func _add_traffic_signal_head(base_position: Vector3, controls_north_south: bool) -> void:
@@ -1057,6 +1060,22 @@ func _add_traffic_signal_head(base_position: Vector3, controls_north_south: bool
 		ew_amber_lamps.append(amber_lamp)
 		ew_green_lamps.append(green_lamp)
 
+	# A compact pedestrian signal is mounted below each vehicle signal head.
+	var pedestrian_housing := MeshInstance3D.new()
+	var pedestrian_housing_mesh := BoxMesh.new()
+	pedestrian_housing_mesh.size = Vector3(0.36, 0.5, 0.24)
+	pedestrian_housing.mesh = pedestrian_housing_mesh
+	var pedestrian_housing_material := StandardMaterial3D.new()
+	pedestrian_housing_material.albedo_color = Color(0.025, 0.035, 0.04)
+	pedestrian_housing_material.roughness = 0.78
+	pedestrian_housing.material_override = pedestrian_housing_material
+	pedestrian_housing.position = base_position + Vector3(0.42, 3.45, 0.0)
+	add_child(pedestrian_housing)
+	var stop_lamp := _create_traffic_lamp(base_position + Vector3(0.42, 3.55, 0.135), Color(1.0, 0.035, 0.02))
+	var walk_lamp := _create_traffic_lamp(base_position + Vector3(0.42, 3.32, 0.135), Color(0.05, 1.0, 0.22))
+	pedestrian_stop_lamps.append(stop_lamp)
+	pedestrian_walk_lamps.append(walk_lamp)
+
 func _create_traffic_lamp(lamp_position: Vector3, lamp_color: Color) -> MeshInstance3D:
 	var lamp := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
@@ -1092,6 +1111,10 @@ func _update_traffic_signals(delta: float) -> void:
 	traffic_ew_green = ew_state == 2
 	_set_traffic_lamp_state(ns_red_lamps, ns_amber_lamps, ns_green_lamps, ns_state)
 	_set_traffic_lamp_state(ew_red_lamps, ew_amber_lamps, ew_green_lamps, ew_state)
+	for i in range(pedestrian_stop_lamps.size()):
+		var road_state: int = ns_state if i < 2 else ew_state
+		pedestrian_stop_lamps[i].visible = road_state != 0
+		pedestrian_walk_lamps[i].visible = road_state == 0
 
 func _set_traffic_lamp_state(red_lamps: Array[MeshInstance3D], amber_lamps: Array[MeshInstance3D], green_lamps: Array[MeshInstance3D], state: int) -> void:
 	for lamp in red_lamps:
