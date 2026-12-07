@@ -55,6 +55,7 @@ var last_collision_impact := 0.0
 func _ready() -> void:
 	_build_vehicle()
 	print("Vehicle handling model: two-axle tyre forces, dynamic axle load transfer, yaw damping and handbrake oversteer")
+	print("Brake logic: service brake reduces both forward and reverse speed before direction changes")
 	print("Independent suspension: four raycast wheels, spring-damper travel and braking/cornering load transfer")
 	print("Vehicle suspension dynamics: terrain contact, spring-damper travel and acceleration load transfer")
 	print("Wheel kinematics: per-wheel rotational speed includes cornering yaw velocity")
@@ -105,10 +106,11 @@ func _physics_process(delta: float) -> void:
 	elif forward_input > 0.0 and fuel_liters <= 0.0:
 		speed = move_toward(speed, 0.0, 4.5 * delta)
 	elif forward_input < 0.0:
-		if speed > 0.8:
+		if speed > 0.8 or speed < -0.8:
+			# Brake toward zero first, whether the car is moving forward or in reverse.
 			speed = move_toward(speed, 0.0, braking * brake_health_factor * delta)
 		elif fuel_liters > 0.0:
-			speed = move_toward(speed, -reverse_speed * abs(forward_input), acceleration * 0.55 * delta)
+			speed = move_toward(speed, -reverse_speed * absf(forward_input), acceleration * 0.55 * delta)
 		else:
 			speed = move_toward(speed, 0.0, 4.5 * delta)
 	else:
