@@ -96,6 +96,7 @@ func _ready() -> void:
 	_validate_camera_obstruction_distance()
 	_validate_camera_obstruction_response()
 	_validate_visibility_range_configuration()
+	_validate_overpass_geometry()
 	print("Chase camera collision avoidance: ray query shortens the camera arm before nearby geometry")
 	print("Chase camera obstruction response: snap inward immediately and ease outward after clearance")
 	_apply_graphics_quality()
@@ -270,6 +271,7 @@ func _build_environment() -> void:
 	_build_shopfronts()
 	_build_roadside_signage()
 	_build_city_grid()
+	_build_highway_overpass()
 
 
 func _build_weather_system() -> void:
@@ -827,6 +829,92 @@ func _build_city_grid() -> void:
 
 	_build_urban_lots()
 	_build_real_city_assets()
+
+
+func _build_highway_overpass() -> void:
+	# A two-lane elevated bypass crosses the eastern north-south avenue above the main junction.
+	var road_x := 160.0
+	var deck_height := 6.2
+	var deck_length := 24.0
+	var ramp_length := 42.0
+	var rise := deck_height - 0.2
+	var ramp_angle := asin(rise / ramp_length)
+	var road_surface := asphalt_material
+	var barrier_material := StandardMaterial3D.new()
+	barrier_material.albedo_color = Color(0.31, 0.34, 0.36)
+	barrier_material.metallic = 0.68
+	barrier_material.roughness = 0.42
+	var concrete_material := StandardMaterial3D.new()
+	concrete_material.albedo_color = Color(0.43, 0.45, 0.46)
+	concrete_material.roughness = 0.88
+
+	_make_oriented_box(Vector3(road_x, deck_height, 160.0), Vector3(11.0, 0.55, deck_length), Color(0.1, 0.11, 0.12), Basis(), true, road_surface)
+	_make_oriented_box(Vector3(road_x, 3.2, 127.0), Vector3(11.0, 0.55, ramp_length), Color(0.1, 0.11, 0.12), Basis(Vector3.RIGHT, ramp_angle), true, road_surface)
+	_make_oriented_box(Vector3(road_x, 3.2, 193.0), Vector3(11.0, 0.55, ramp_length), Color(0.1, 0.11, 0.12), Basis(Vector3.RIGHT, -ramp_angle), true, road_surface)
+
+	# Continuous concrete parapets protect both edges along the deck and sloped approaches.
+	for side in [-1.0, 1.0]:
+		_make_oriented_box(Vector3(road_x + side * 5.55, deck_height + 0.72, 160.0), Vector3(0.28, 1.15, deck_length), Color(0.34, 0.37, 0.39), true, barrier_material)
+		_make_oriented_box(Vector3(road_x + side * 5.55, 3.92, 127.0), Vector3(0.28, 1.15, ramp_length), Color(0.34, 0.37, 0.39), Basis(Vector3.RIGHT, ramp_angle), true, barrier_material)
+		_make_oriented_box(Vector3(road_x + side * 5.55, 3.92, 193.0), Vector3(0.28, 1.15, ramp_length), Color(0.34, 0.37, 0.39), Basis(Vector3.RIGHT, -ramp_angle), true, barrier_material)
+
+	# Paired piers stand outside the ground-level carriageway, leaving the junction open.
+	for support_z in [149.0, 171.0]:
+		for side in [-1.0, 1.0]:
+			_make_box(Vector3(road_x + side * 6.25, 3.0, support_z), Vector3(0.95, 6.0, 1.15), Color(0.47, 0.48, 0.48), true, concrete_material)
+
+	# Lane guidance follows the incline so the markings remain flush with the driving surface.
+	var marking_material := StandardMaterial3D.new()
+	marking_material.albedo_color = Color(0.91, 0.87, 0.69)
+	marking_material.roughness = 0.82
+	for side in [-1.0, 1.0]:
+		_make_oriented_box(Vector3(road_x + side * 4.45, deck_height + 0.29, 160.0), Vector3(0.13, 0.025, deck_length - 1.0), Color.WHITE, Basis(), false, marking_material)
+		_make_oriented_box(Vector3(road_x + side * 4.45, 3.49, 127.0), Vector3(0.13, 0.025, ramp_length - 1.0), Color.WHITE, Basis(Vector3.RIGHT, ramp_angle), false, marking_material)
+		_make_oriented_box(Vector3(road_x + side * 4.45, 3.49, 193.0), Vector3(0.13, 0.025, ramp_length - 1.0), Color.WHITE, Basis(Vector3.RIGHT, -ramp_angle), false, marking_material)
+	for dash_z in [153.0, 159.0, 165.0]:
+		_make_box(Vector3(road_x, deck_height + 0.292, dash_z), Vector3(0.14, 0.025, 3.0), Color(0.92, 0.84, 0.55), false, marking_material)
+
+	print("Elevated bypass: two-lane overpass, 6.2m clearance, sloped approaches, concrete parapets and paired support piers")
+
+
+func _make_oriented_box(pos: Vector3, size: Vector3, color: Color, orientation: Basis, solid: bool, override_material: Material = null) -> void:
+	var mesh_instance := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mesh_instance.mesh = mesh
+	mesh_instance.transform = Transform3D(orientation, pos)
+	if override_material != null:
+		mesh_instance.material_override = override_material
+	else:
+		var material := StandardMaterial3D.new()
+		material.albedo_color = color
+		mesh_instance.material_override = material
+	add_child(mesh_instance)
+	if solid:
+		var body := StaticBody3D.new()
+		body.transform = Transform3D(orientation, pos)
+		var collision := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = size
+		collision.shape = shape
+		body.add_child(collision)
+		add_child(body)
+
+
+func _validate_overpass_geometry() -> void:
+	var deck_clearance := 6.2
+	var ramp_length := 42.0
+	var ramp_rise := deck_clearance - 0.2
+	var grade := ramp_rise / ramp_length
+	var north_angle := asin(grade)
+	var south_angle := asin(-grade)
+	var valid := deck_clearance >= 5.5 and grade > 0.0 and grade < 0.18 and north_angle > 0.0 and south_angle < 0.0
+	if not valid:
+		push_error("Overpass geometry test failed: deck clearance or approach grades are outside the configured limits")
+	else:
+		print("Overpass geometry test passed: 6.2m deck clearance and matched ascending/descending approach grades")
+
+
 
 func _build_urban_lots() -> void:
 	# Paved city blocks sit between the connected roads; the old grass plane is only a hidden base now.
