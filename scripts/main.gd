@@ -25,6 +25,13 @@ var ns_green_lamps: Array[MeshInstance3D] = []
 var ew_red_lamps: Array[MeshInstance3D] = []
 var ew_amber_lamps: Array[MeshInstance3D] = []
 var ew_green_lamps: Array[MeshInstance3D] = []
+var pedestrian_roots: Array[Node3D] = []
+var pedestrian_left_legs: Array[Node3D] = []
+var pedestrian_right_legs: Array[Node3D] = []
+var pedestrian_left_arms: Array[Node3D] = []
+var pedestrian_right_arms: Array[Node3D] = []
+var pedestrian_speeds: Array[float] = []
+var pedestrian_phases: Array[float] = []
 
 func _exit_tree() -> void:
 	# City GLBs are loaded without the global resource cache; release our scene refs on exit.
@@ -35,6 +42,7 @@ func _ready() -> void:
 	_setup_input()
 	_build_environment()
 	_build_traffic_signals()
+	_build_pedestrians()
 	_build_traffic()
 	_build_car()
 	_build_camera()
@@ -42,6 +50,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_update_traffic_signals(delta)
+	_update_pedestrians(delta)
 	_update_traffic(delta)
 	if is_instance_valid(car) and is_instance_valid(camera):
 		if camera_mode == 1:
@@ -300,6 +309,93 @@ func _add_box_multimesh(node_name: String, box_size: Vector3, color: Color, tran
 	material.roughness = 0.72
 	multi_instance.material_override = material
 	add_child(multi_instance)
+
+func _build_pedestrians() -> void:
+	# Lightweight, animated sidewalk pedestrians: no physics bodies or pathfinding overhead.
+	var clothing_colors: Array[Color] = [
+		Color(0.12, 0.28, 0.52), Color(0.55, 0.16, 0.12),
+		Color(0.18, 0.38, 0.24), Color(0.48, 0.39, 0.18),
+		Color(0.32, 0.22, 0.42), Color(0.16, 0.36, 0.4),
+		Color(0.48, 0.25, 0.12), Color(0.28, 0.3, 0.34)
+	]
+	for i in range(8):
+		var pedestrian := Node3D.new()
+		pedestrian.name = "Sidewalk_Pedestrian_%02d" % i
+		var side := -1.0 if i % 2 == 0 else 1.0
+		pedestrian.position = Vector3(side * 7.42, 0.12, -190.0 + float(i) * 52.0)
+		add_child(pedestrian)
+		var clothing := StandardMaterial3D.new()
+		clothing.albedo_color = clothing_colors[i]
+		clothing.roughness = 0.86
+		var skin := StandardMaterial3D.new()
+		skin.albedo_color = Color(0.68, 0.48, 0.34)
+		skin.roughness = 0.9
+		var dark := StandardMaterial3D.new()
+		dark.albedo_color = Color(0.055, 0.06, 0.07)
+		dark.roughness = 0.92
+		var torso := MeshInstance3D.new()
+		var torso_mesh := CapsuleMesh.new()
+		torso_mesh.radius = 0.2
+		torso_mesh.height = 0.82
+		torso.mesh = torso_mesh
+		torso.position = Vector3(0.0, 1.18, 0.0)
+		torso.material_override = clothing
+		pedestrian.add_child(torso)
+		var head := MeshInstance3D.new()
+		var head_mesh := SphereMesh.new()
+		head_mesh.radius = 0.145
+		head_mesh.height = 0.29
+		head.mesh = head_mesh
+		head.position = Vector3(0.0, 1.78, 0.0)
+		head.material_override = skin
+		pedestrian.add_child(head)
+		var hair := MeshInstance3D.new()
+		var hair_mesh := SphereMesh.new()
+		hair_mesh.radius = 0.15
+		hair_mesh.height = 0.17
+		hair.mesh = hair_mesh
+		hair.position = Vector3(0.0, 1.88, 0.015)
+		hair.material_override = dark
+		pedestrian.add_child(hair)
+		var left_leg := _make_pedestrian_limb(pedestrian, Vector3(-0.105, 0.82, 0.0), 0.62, 0.085, dark)
+		var right_leg := _make_pedestrian_limb(pedestrian, Vector3(0.105, 0.82, 0.0), 0.62, 0.085, dark)
+		var left_arm := _make_pedestrian_limb(pedestrian, Vector3(-0.255, 1.43, 0.0), 0.58, 0.065, clothing)
+		var right_arm := _make_pedestrian_limb(pedestrian, Vector3(0.255, 1.43, 0.0), 0.58, 0.065, clothing)
+		pedestrian_roots.append(pedestrian)
+		pedestrian_left_legs.append(left_leg)
+		pedestrian_right_legs.append(right_leg)
+		pedestrian_left_arms.append(left_arm)
+		pedestrian_right_arms.append(right_arm)
+		pedestrian_speeds.append(0.72 + float(i % 3) * 0.16)
+		pedestrian_phases.append(float(i) * 1.7)
+	print("Animated sidewalk pedestrians: ", pedestrian_roots.size())
+
+func _make_pedestrian_limb(parent: Node3D, pivot_position: Vector3, limb_height: float, limb_radius: float, material: Material) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.position = pivot_position
+	parent.add_child(pivot)
+	var limb := MeshInstance3D.new()
+	var limb_mesh := CapsuleMesh.new()
+	limb_mesh.radius = limb_radius
+	limb_mesh.height = limb_height
+	limb.mesh = limb_mesh
+	limb.position.y = -limb_height * 0.38
+	limb.material_override = material
+	pivot.add_child(limb)
+	return pivot
+
+func _update_pedestrians(delta: float) -> void:
+	for i in range(pedestrian_roots.size()):
+		var pedestrian := pedestrian_roots[i]
+		pedestrian.position.z += pedestrian_speeds[i] * delta
+		if pedestrian.position.z > 235.0:
+			pedestrian.position.z = -235.0
+		var stride_phase := pedestrian_phases[i] + pedestrian.position.z * 0.11
+		var swing := sin(stride_phase) * 0.34
+		pedestrian_left_legs[i].rotation.x = swing
+		pedestrian_right_legs[i].rotation.x = -swing
+		pedestrian_left_arms[i].rotation.x = -swing * 0.72
+		pedestrian_right_arms[i].rotation.x = swing * 0.72
 
 func _build_traffic_signals() -> void:
 	# Four corner-mounted signal heads control the central north-south avenue.
