@@ -421,7 +421,7 @@ func _build_street_props() -> void:
 		for i in range(9):
 			var z := -208.0 + float(i) * 52.0
 			for side in [-1.0, 1.0]:
-				var x := road_x + side * 9.0
+				var x: float = float(road_x) + side * 9.0
 				trunk_transforms.append(Transform3D(Basis(), Vector3(x, 1.4, z)))
 				canopy_transforms.append(Transform3D(Basis().scaled(Vector3(1.35, 1.3, 1.3)), Vector3(x, 3.35, z)))
 				canopy_transforms.append(Transform3D(Basis().scaled(Vector3(0.9, 0.86, 0.9)), Vector3(x - 0.65, 3.15, z + 0.15)))
@@ -462,7 +462,7 @@ func _build_street_props() -> void:
 		for i in range(5):
 			var z := -184.0 + float(i) * 92.0
 			for side in [-1.0, 1.0]:
-				var x := road_x + side * 8.8
+				var x: float = float(road_x) + side * 8.8
 				pole_transforms.append(Transform3D(Basis(), Vector3(x, 2.9, z)))
 				arm_transforms.append(Transform3D(Basis(), Vector3(x - side * 0.58, 5.63, z)))
 				lamp_transforms.append(Transform3D(Basis(), Vector3(x - side * 1.12, 5.55, z)))
