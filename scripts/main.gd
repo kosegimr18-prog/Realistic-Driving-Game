@@ -1024,7 +1024,7 @@ func _validate_overpass_geometry() -> void:
 
 func _validate_tunnel_geometry() -> void:
 	var tunnel_width := 11.0
-	var tunnel_clear_height := 3.5
+	var tunnel_clear_height := 3.35
 	var ramp_length := 38.0
 	var ramp_drop := 4.5
 	var grade := ramp_drop / ramp_length
@@ -1035,7 +1035,7 @@ func _validate_tunnel_geometry() -> void:
 	if not valid:
 		push_error("Tunnel geometry test failed: clear width, height or ramp direction is invalid")
 	else:
-		print("Tunnel geometry test passed: 11m clear width, 3.5m headroom and matched descending/ascending 38m ramps")
+		print("Tunnel geometry test passed: 11m clear width, 3.35m headroom and matched descending/ascending 38m ramps")
 
 
 func _build_underpass_tunnel() -> void:
@@ -1080,7 +1080,7 @@ func _build_underpass_tunnel() -> void:
 		lamp.light_energy = 0.7
 		lamp.omni_range = 8.0
 		add_child(lamp)
-	print("Underpass tunnel: 11m two-way bore, 3.5m headroom below the city base, collidable 38m ramps and retaining walls, recessed ceiling and four lights")
+	print("Underpass tunnel: 11m two-way bore, 3.35m headroom below the city base, collidable 38m ramps and retaining walls, recessed ceiling and four lights")
 
 
 func _build_urban_lots() -> void:
