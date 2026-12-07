@@ -201,6 +201,8 @@ jobs:
           fi
           grep -F "Loaded CC0 city models: 30" runtime-check.log
           grep -F "Traffic variety: 7 distinct CC0 vehicle models across 10 active traffic cars" runtime-check.log
+          grep -F "Built working traffic signal heads: 4" runtime-check.log
+          grep -F "Pedestrian crossing signals: 4 synchronized stop/walk heads" runtime-check.log
           grep -F "Animated sidewalk pedestrians: 8" runtime-check.log
           grep -F "with opposing walking directions and stride cycles" runtime-check.log
           grep -F "Dynamic day-night cycle: animated sky, ambient light, fog and sun over 12 minutes" runtime-check.log
