@@ -274,62 +274,73 @@ func _add_box_multimesh(node_name: String, box_size: Vector3, color: Color, tran
 	add_child(multi_instance)
 
 func _build_traffic() -> void:
+	var traffic_scene := load("res://assets/vehicles/spectral_gt_rs_game_ready.glb") as PackedScene
 	var paint_colors: Array[Color] = [
 		Color(0.72, 0.12, 0.08), Color(0.82, 0.82, 0.78),
 		Color(0.12, 0.22, 0.28), Color(0.72, 0.58, 0.18),
 		Color(0.16, 0.38, 0.22), Color(0.24, 0.24, 0.28)
 	]
-	for i in range(6):
+ 	for i in range(6):
 		var vehicle := Node3D.new()
 		vehicle.name = "TrafficVehicle_%02d" % i
-		var body := MeshInstance3D.new()
-		var body_mesh := BoxMesh.new()
-		body_mesh.size = Vector3(1.8, 0.68, 3.8)
-		body.mesh = body_mesh
-		body.position.y = 0.72
-		var paint := StandardMaterial3D.new()
-		paint.albedo_color = paint_colors[i]
-		paint.metallic = 0.28
-		paint.roughness = 0.38
-		body.material_override = paint
-		vehicle.add_child(body)
-		var cabin := MeshInstance3D.new()
-		var cabin_mesh := BoxMesh.new()
-		cabin_mesh.size = Vector3(1.5, 0.68, 1.75)
-		cabin.mesh = cabin_mesh
-		cabin.position = Vector3(0, 1.34, 0.2)
-		var glass := StandardMaterial3D.new()
-		glass.albedo_color = Color(0.035, 0.075, 0.095)
-		cabin.material_override = glass
-		vehicle.add_child(cabin)
-		for x in [-0.94, 0.94]:
-			for z in [-1.22, 1.22]:
-				var wheel := MeshInstance3D.new()
-				var wheel_mesh := CylinderMesh.new()
-				wheel_mesh.top_radius = 0.34
-				wheel_mesh.bottom_radius = 0.34
-				wheel_mesh.height = 0.22
-				wheel.mesh = wheel_mesh
-				wheel.rotation.z = PI / 2.0
-				wheel.position = Vector3(x, 0.36, z)
-				var rubber := StandardMaterial3D.new()
-				rubber.albedo_color = Color(0.018, 0.018, 0.02)
-				wheel.material_override = rubber
-				vehicle.add_child(wheel)
-		var headlights := StandardMaterial3D.new()
-		headlights.albedo_color = Color(1.0, 0.9, 0.65)
-		headlights.emission_enabled = true
-		headlights.emission = Color(1.0, 0.82, 0.5)
-		headlights.emission_energy_multiplier = 0.7
-		var front_z: float = 1.92 if i % 2 == 0 else -1.92
-		for x in [-0.58, 0.58]:
-			var lamp := MeshInstance3D.new()
-			var lamp_mesh := BoxMesh.new()
-			lamp_mesh.size = Vector3(0.25, 0.13, 0.06)
-			lamp.mesh = lamp_mesh
-			lamp.position = Vector3(x, 0.82, front_z)
-			lamp.material_override = headlights
-			vehicle.add_child(lamp)
+		if traffic_scene != null:
+			var imported_traffic := traffic_scene.instantiate() as Node3D
+			if imported_traffic != null:
+				imported_traffic.name = "CC0_Traffic_Car"
+				imported_traffic.rotation.y = PI / 2.0
+				imported_traffic.position.y = 0.21
+				_disable_city_collisions(imported_traffic)
+				vehicle.add_child(imported_traffic)
+		if traffic_scene == null:
+				var body := MeshInstance3D.new()
+			var body_mesh := BoxMesh.new()
+			body_mesh.size = Vector3(1.8, 0.68, 3.8)
+			body.mesh = body_mesh
+			body.position.y = 0.72
+			var paint := StandardMaterial3D.new()
+			paint.albedo_color = paint_colors[i]
+			paint.metallic = 0.28
+			paint.roughness = 0.38
+			body.material_override = paint
+			vehicle.add_child(body)
+			var cabin := MeshInstance3D.new()
+			var cabin_mesh := BoxMesh.new()
+			cabin_mesh.size = Vector3(1.5, 0.68, 1.75)
+			cabin.mesh = cabin_mesh
+			cabin.position = Vector3(0, 1.34, 0.2)
+			var glass := StandardMaterial3D.new()
+			glass.albedo_color = Color(0.035, 0.075, 0.095)
+			cabin.material_override = glass
+			vehicle.add_child(cabin)
+			for x in [-0.94, 0.94]:
+				for z in [-1.22, 1.22]:
+					var wheel := MeshInstance3D.new()
+					var wheel_mesh := CylinderMesh.new()
+					wheel_mesh.top_radius = 0.34
+					wheel_mesh.bottom_radius = 0.34
+					wheel_mesh.height = 0.22
+					wheel.mesh = wheel_mesh
+					wheel.rotation.z = PI / 2.0
+					wheel.position = Vector3(x, 0.36, z)
+					var rubber := StandardMaterial3D.new()
+					rubber.albedo_color = Color(0.018, 0.018, 0.02)
+					wheel.material_override = rubber
+					vehicle.add_child(wheel)
+			var headlights := StandardMaterial3D.new()
+			headlights.albedo_color = Color(1.0, 0.9, 0.65)
+			headlights.emission_enabled = true
+			headlights.emission = Color(1.0, 0.82, 0.5)
+			headlights.emission_energy_multiplier = 0.7
+			var front_z: float = 1.92 if i % 2 == 0 else -1.92
+			for x in [-0.58, 0.58]:
+				var lamp := MeshInstance3D.new()
+				var lamp_mesh := BoxMesh.new()
+				lamp_mesh.size = Vector3(0.25, 0.13, 0.06)
+				lamp.mesh = lamp_mesh
+				lamp.position = Vector3(x, 0.82, front_z)
+				lamp.material_override = headlights
+				vehicle.add_child(lamp)
+
 		# Traffic remains visible and can be sensed, but never forms an invisible road-blocking wall.
 		var traffic_body := Area3D.new()
 		traffic_body.collision_layer = 2
