@@ -201,7 +201,7 @@ jobs:
           grep -F "Settings panel: weather and graphics controls available from the HUD" runtime-check.log
           grep -F "Urban street furniture: benches, litter bins and pedestrian bollards instanced" runtime-check.log
           grep -F "Boulevard bus stops: 4 shelters with glass, steel frames, benches and lit panels" runtime-check.log
-          grep -F "Roadside realism: 24 directional signboards and" runtime-check.log
+          grep -F "Roadside realism: 24 directional signboards, 24 readable direction labels and" runtime-check.log
           grep -F "Vehicle damage system: impact-based condition, reduced engine power, braking and tyre grip" runtime-check.log
           grep -F "Repair service: dealership proximity check, stationary-only repair and full condition restore" runtime-check.log
           grep -F "Fuel simulation: 55L tank, distance-based 11-18L/100km use, idle burn and empty-tank cutoff" runtime-check.log
