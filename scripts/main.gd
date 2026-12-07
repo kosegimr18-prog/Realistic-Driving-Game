@@ -146,14 +146,23 @@ func _build_city_grid() -> void:
 			lane_marks.append(Transform3D(Basis(), Vector3(float(x), 0.095, float(road_z))))
 		for stripe in range(10):
 			crosswalks.append(Transform3D(Basis(), Vector3(-5.2 + float(stripe) * 1.15, 0.11, float(road_z) + 7.8)))
+	var stop_line_marks: Array[Transform3D] = []
 	for road_x in [-160, -80, 80, 160]:
 		_make_box(Vector3(float(road_x), 0.014, 0), Vector3(10.5, 0.14, 500), Color(0.105, 0.112, 0.125), false, asphalt_material)
 		_make_box(Vector3(float(road_x) - 6.7, 0.105, 0), Vector3(2.6, 0.22, 500), Color(0.38, 0.39, 0.38), false)
 		_make_box(Vector3(float(road_x) + 6.7, 0.105, 0), Vector3(2.6, 0.22, 500), Color(0.38, 0.39, 0.38), false)
 		for z in range(-240, 245, 12):
 			lane_marks.append(Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(float(road_x), 0.095, float(z))))
+		# Zebra crossings on both sides of each north-south avenue.
+		for crossing_z in [-167.0, -87.0, 73.0, 153.0]:
+			for stripe in range(10):
+				crosswalks.append(Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(float(road_x), 0.11, crossing_z - 4.7 + float(stripe) * 1.0)))
+		# Stop bars precede the crossings at each junction.
+		for stop_z in [-170.0, -90.0, 70.0, 150.0]:
+			stop_line_marks.append(Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(float(road_x), 0.105, stop_z)))
 	_add_box_multimesh("Grid_Road_Dashes", Vector3(3.8, 0.025, 0.16), Color(0.9, 0.84, 0.62), lane_marks)
 	_add_box_multimesh("Grid_Crosswalk_Stripes", Vector3(0.62, 0.028, 3.4), Color(0.88, 0.88, 0.84), crosswalks)
+	_add_box_multimesh("Grid_Intersection_Stop_Lines", Vector3(9.0, 0.025, 0.22), Color(0.92, 0.92, 0.88), stop_line_marks)
 
 	_build_urban_lots()
 	_build_real_city_assets()
@@ -403,6 +412,16 @@ func _build_street_props() -> void:
 			canopy_transforms.append(Transform3D(Basis().scaled(Vector3(1.45, 1.35, 1.35)), Vector3(x, 3.35, z)))
 			canopy_transforms.append(Transform3D(Basis().scaled(Vector3(0.95, 0.9, 0.95)), Vector3(x - 0.72, 3.15, z + 0.18)))
 			canopy_transforms.append(Transform3D(Basis().scaled(Vector3(0.92, 0.88, 0.92)), Vector3(x + 0.68, 3.2, z - 0.22)))
+	# Continue the avenue landscaping along the secondary north-south streets.
+	for road_x in [-160.0, -80.0, 80.0, 160.0]:
+		for i in range(9):
+			var z := -208.0 + float(i) * 52.0
+			for side in [-1.0, 1.0]:
+				var x := road_x + side * 9.0
+				trunk_transforms.append(Transform3D(Basis(), Vector3(x, 1.4, z)))
+				canopy_transforms.append(Transform3D(Basis().scaled(Vector3(1.35, 1.3, 1.3)), Vector3(x, 3.35, z)))
+				canopy_transforms.append(Transform3D(Basis().scaled(Vector3(0.9, 0.86, 0.9)), Vector3(x - 0.65, 3.15, z + 0.15)))
+				canopy_transforms.append(Transform3D(Basis().scaled(Vector3(0.9, 0.86, 0.9)), Vector3(x + 0.65, 3.18, z - 0.15)))
 	_add_mesh_multimesh("Street_Tree_Trunks", trunk_mesh, bark, trunk_transforms)
 	_add_mesh_multimesh("Street_Tree_Canopies", canopy_mesh, canopy, canopy_transforms)
 
@@ -434,6 +453,15 @@ func _build_street_props() -> void:
 			pole_transforms.append(Transform3D(Basis(), Vector3(x, 2.9, z)))
 			arm_transforms.append(Transform3D(Basis(Vector3.UP, float(side) * 0.12), Vector3(x - float(side) * 0.58, 5.63, z)))
 			lamp_transforms.append(Transform3D(Basis(), Vector3(x - float(side) * 1.12, 5.55, z)))
+	# Street lighting also follows the north-south grid, not just the central boulevard.
+	for road_x in [-160.0, -80.0, 80.0, 160.0]:
+		for i in range(5):
+			var z := -184.0 + float(i) * 92.0
+			for side in [-1.0, 1.0]:
+				var x := road_x + side * 8.8
+				pole_transforms.append(Transform3D(Basis(), Vector3(x, 2.9, z)))
+				arm_transforms.append(Transform3D(Basis(), Vector3(x - side * 0.58, 5.63, z)))
+				lamp_transforms.append(Transform3D(Basis(), Vector3(x - side * 1.12, 5.55, z)))
 	_add_mesh_multimesh("Street_Lamp_Poles", pole_mesh, pole_material, pole_transforms)
 	_add_mesh_multimesh("Street_Lamp_Arms", arm_mesh, pole_material, arm_transforms)
 	_add_mesh_multimesh("Street_Lamp_Heads", lamp_mesh, lamp_material, lamp_transforms)
