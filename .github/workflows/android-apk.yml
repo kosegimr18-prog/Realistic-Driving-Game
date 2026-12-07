@@ -39,6 +39,17 @@ jobs:
             file "assets/audio/engine_loops/loop_${i}.wav"
           done
 
+      - name: Download CC0 PBR asphalt textures
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p assets/textures
+          curl -fL --retry 3 --retry-delay 2 "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/asphalt_02/asphalt_02_diff_4k.jpg" -o assets/textures/asphalt_02_diff.jpg
+          curl -fL --retry 3 --retry-delay 2 "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/asphalt_02/asphalt_02_nor_gl_4k.jpg" -o assets/textures/asphalt_02_nor_gl.jpg
+          curl -fL --retry 3 --retry-delay 2 "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/asphalt_02/asphalt_02_rough_4k.jpg" -o assets/textures/asphalt_02_rough.jpg
+          for texture in assets/textures/*.jpg; do test -s "$texture"; done
+          du -h assets/textures/*.jpg
+
       - name: Download CC0 realistic city models
         shell: bash
         run: |
