@@ -192,6 +192,10 @@ jobs:
             echo "Camera orientation smoothing validation failed."
             exit 1
           fi
+          if ! grep -F "Camera obstruction response test passed: camera snaps inward before clipping and eases outward after clearance" runtime-check.log; then
+            echo "Camera obstruction response validation failed."
+            exit 1
+          fi
           if ! grep -F "Camera obstruction distance test passed: collision response keeps a safe margin and minimum viewing distance" runtime-check.log; then
             echo "Camera obstruction distance validation failed."
             exit 1
