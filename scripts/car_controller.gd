@@ -6,13 +6,16 @@ class_name DrivingCar
 @export var max_speed := 38.0
 @export var reverse_speed := 9.0
 @export var steering_speed := 1.55
-@export var grip := 6.0
+@export var grip := 8.5
+@export var handbrake_grip := 1.8
+@export var high_speed_steering_scale := 0.48
 
 var speed := 0.0
 var gas_pressed := false
 var brake_pressed := false
 var left_pressed := false
 var right_pressed := false
+var handbrake_pressed := false
 var visual_root: Node3D
 var wheel_nodes: Array[MeshInstance3D] = []
 var front_wheels: Array[MeshInstance3D] = []
@@ -32,6 +35,7 @@ func _physics_process(delta: float) -> void:
 		steer_input = 1.0
 	elif right_pressed:
 		steer_input = -1.0
+	var handbrake := handbrake_pressed or Input.is_key_pressed(KEY_SPACE)
 
 	if forward_input > 0.0:
 		speed = move_toward(speed, max_speed * forward_input, acceleration * delta)
@@ -41,22 +45,30 @@ func _physics_process(delta: float) -> void:
 		else:
 			speed = move_toward(speed, -reverse_speed * abs(forward_input), acceleration * 0.55 * delta)
 	else:
-		speed = move_toward(speed, 0.0, 4.5 * delta)
+		speed = move_toward(speed, 0.0, (2.2 if handbrake else 3.2) * delta)
 
-	var steer_factor: float = clampf(abs(speed) / 8.0, 0.12, 1.0)
+	var speed_ratio := clampf(abs(speed) / max_speed, 0.0, 1.0)
+	var steering_factor := lerpf(1.0, high_speed_steering_scale, speed_ratio)
 	if abs(speed) > 0.15:
-		rotate_y(steer_input * steering_speed * steer_factor * delta * sign(speed))
+		rotate_y(steer_input * steering_speed * steering_factor * delta * sign(speed))
 
-	var forward := -global_transform.basis.z
-	var traction: float = grip * delta * clampf(abs(speed) / 7.0, 0.25, 1.5)
-	velocity.x = move_toward(velocity.x, forward.x * speed, traction)
-	velocity.z = move_toward(velocity.z, forward.z * speed, traction)
+	# Resolve motion in the car's local frame so lateral tyre grip is controllable.
+	var local_velocity := global_transform.basis.inverse() * velocity
+	var lateral_grip := handbrake_grip if handbrake else grip
+	var lateral_response := clampf(lateral_grip * delta * (0.45 + speed_ratio), 0.0, 1.0)
+	local_velocity.x = lerpf(local_velocity.x, 0.0, lateral_response)
+	local_velocity.z = move_toward(local_velocity.z, -speed, (grip * 1.6) * delta)
+	velocity = global_transform.basis * local_velocity
 	velocity.y -= 22.0 * delta
 	move_and_slide()
 	if is_on_floor():
 		velocity.y = 0.0
+
+	# Keep the speed readout tied to actual post-collision motion.
+	var actual_local_velocity := global_transform.basis.inverse() * velocity
+	speed = -actual_local_velocity.z
 	visual_steer = move_toward(visual_steer, steer_input, delta * 5.0)
-	visual_root.rotation.z = lerp(visual_root.rotation.z, -visual_steer * 0.055, 1.0 - exp(-5.0 * delta))
+	visual_root.rotation.z = lerp(visual_root.rotation.z, -visual_steer * (0.075 if handbrake else 0.045), 1.0 - exp(-5.0 * delta))
 	for wheel in wheel_nodes:
 		wheel.rotate_x(-speed * delta / 0.38)
 	for wheel in front_wheels:
@@ -140,6 +152,7 @@ func set_control(action: String, pressed: bool) -> void:
 		"brake": brake_pressed = pressed
 		"steer_left": left_pressed = pressed
 		"steer_right": right_pressed = pressed
+		"handbrake": handbrake_pressed = pressed
 
 func _add_vehicle_detail(size: Vector3, pos: Vector3, color: Color, metallic_value: float) -> void:
 	var detail := MeshInstance3D.new()
