@@ -271,7 +271,7 @@ func _load_imported_vehicle() -> void:
 	for fallback_part in visual_root.get_children():
 		if fallback_part is VisualInstance3D:
 			(fallback_part as VisualInstance3D).visible = false
-	print("Loaded CC0 vehicle model: ", MODEL_PATH, " | hub-centered wheel rigs: ", imported_wheel_spin_pivots.size(), " | steerable front hubs: ", imported_front_steer_pivots.size(), " | cockpit steering wheel: ", is_instance_valid(imported_steering_pivot))
+	print("Loaded CC0 vehicle model: ", MODEL_PATH, " | hub-centered wheel rigs: ", imported_wheel_spin_pivots.size(), " | steerable front hubs: ", imported_front_steer_pivots.size(), " | cockpit steering wheel: ", is_instance_valid(steering_wheel_visual))
 
 func _build_imported_wheel_rigs(root: Node3D) -> void:
 	for axle_name in ["Front_Left", "Front_Right", "Rear_Left", "Rear_Right"]:
@@ -306,8 +306,7 @@ func _collect_named_wheel_parts(root: Node, prefix: String, result: Array[MeshIn
 func _build_imported_steering_rig(root: Node3D) -> void:
 	var wheel := _find_mesh_by_name_fragment(root, "steering_wheel")
 	if wheel == null:
-		push_warning("Imported cockpit steering wheel mesh was not found; listing imported wheel-related nodes.")
-		_log_wheel_related_nodes(root)
+		print("Imported steering-wheel mesh is not exposed as a separate node; using the visible in-game cockpit wheel.")
 		return
 	var steering_parts: Array[MeshInstance3D] = []
 	_collect_steering_parts(root, steering_parts)
