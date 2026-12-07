@@ -172,6 +172,10 @@ jobs:
             echo "Combined longitudinal/lateral tyre grip validation failed."
             exit 1
           fi
+          if ! grep -F "Drift yaw recovery test passed: handbrake rear-grip loss allows rotation and restored grip progressively settles yaw" runtime-check.log; then
+            echo "Drift yaw recovery validation failed."
+            exit 1
+          fi
           if ! grep -F "Weather grip transition test passed: rain/storm grip changes smoothly and recovers progressively in dry weather" runtime-check.log; then
             echo "Weather-dependent tyre grip transition validation failed."
             exit 1
