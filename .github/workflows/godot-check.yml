@@ -73,8 +73,14 @@ jobs:
         run: |
           set -o pipefail
           godot --headless --path . --quit-after 5 2>&1 | tee runtime-check.log
-          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script|ERROR:" runtime-check.log; then
-            echo "Godot reported errors while running the main scene."
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" runtime-check.log; then
+            echo "Godot reported script errors while running the main scene."
+            exit 1
+          fi
+          # Godot's headless dummy renderer reports a resource-cache shutdown warning
+          # after importing textured GLBs; keep failing on all other runtime ERROR lines.
+          if grep -E "ERROR:" runtime-check.log | grep -v "resources still in use at exit"; then
+            echo "Godot reported a runtime error while running the main scene."
             exit 1
           fi
           if ! grep -F "Loaded CC0 vehicle model: res://assets/vehicles/spectral_gt_rs_game_ready.glb" runtime-check.log; then
