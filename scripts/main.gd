@@ -89,6 +89,7 @@ func _ready() -> void:
 	_build_weather_system()
 	_apply_weather_mode()
 	_validate_weather_grip_blending()
+	_validate_headlight_activation()
 	_apply_graphics_quality()
 	print("Weather system: selectable sunny, cloudy, rain, fog and storm presets")
 	print("Graphics settings: four runtime quality presets with shadow, fog and particle scaling")
@@ -444,6 +445,17 @@ func _update_day_night_cycle(delta: float) -> void:
 			sun_light.light_energy *= 0.38
 	if weather_mode != 0:
 		environment_resource.fog_density = weather_fog_base
+	if is_instance_valid(car):
+		car.call("set_headlights_enabled", _should_enable_headlights(daylight, weather_mode))
+
+func _should_enable_headlights(daylight: float, selected_weather: int) -> bool:
+	return daylight < 0.38 or selected_weather == 2 or selected_weather == 3 or selected_weather == 4
+
+func _validate_headlight_activation() -> void:
+	if not _should_enable_headlights(0.0, 0) or not _should_enable_headlights(0.2, 0) or not _should_enable_headlights(1.0, 2) or not _should_enable_headlights(1.0, 3) or not _should_enable_headlights(1.0, 4) or _should_enable_headlights(1.0, 0) or _should_enable_headlights(0.8, 1):
+		push_error("Adaptive headlight validation failed: night and low-visibility weather must enable low beams")
+	else:
+		print("Adaptive headlight test passed: low beams activate at night and in rain, fog and storms, and switch off in clear daylight")
 
 func _build_street_furniture() -> void:
 	# Repeated street furniture is instanced to add lived-in detail without a node per prop.
