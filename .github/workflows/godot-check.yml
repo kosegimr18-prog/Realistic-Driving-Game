@@ -110,8 +110,8 @@ jobs:
             echo "All six CC0 RPM engine loop layers did not load."
             exit 1
           fi
-          if ! grep -F "hub-centered wheel rigs: 4 | steerable front hubs: 2" runtime-check.log; then
-            echo "The imported vehicle wheel pivots were not built correctly."
+          if ! grep -F "hub-centered wheel rigs: 4 | steerable front hubs: 2 | cockpit steering wheel: true" runtime-check.log; then
+            echo "The imported vehicle wheel or cockpit steering pivots were not built correctly."
             exit 1
           fi
           if ! grep -F "Loaded CC0 city models: 30" runtime-check.log; then
