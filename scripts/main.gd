@@ -85,7 +85,8 @@ func _build_environment() -> void:
 	add_child(sun)
 
 	asphalt_material = _create_asphalt_material()
-	_make_box(Vector3(0, -0.35, 0), Vector3(520, 0.5, 520), Color(0.18, 0.38, 0.19), true)
+	# Neutral urban sub-base: avoid the oversized bright-green test-field look.
+	_make_box(Vector3(0, -0.35, 0), Vector3(520, 0.5, 520), Color(0.22, 0.235, 0.24), true)
 	_make_box(Vector3(0, -0.02, 0), Vector3(12, 0.12, 500), Color(0.12, 0.13, 0.15), false, asphalt_material)
 	for side in [-1, 1]:
 		_make_box(Vector3(side * 6.35, 0.03, 0), Vector3(0.22, 0.08, 500), Color(0.92, 0.9, 0.75), false)
@@ -133,7 +134,37 @@ func _build_city_grid() -> void:
 	_add_box_multimesh("Grid_Road_Dashes", Vector3(3.8, 0.025, 0.16), Color(0.9, 0.84, 0.62), lane_marks)
 	_add_box_multimesh("Grid_Crosswalk_Stripes", Vector3(0.62, 0.028, 3.4), Color(0.88, 0.88, 0.84), crosswalks)
 
+	_build_urban_lots()
 	_build_real_city_assets()
+
+func _build_urban_lots() -> void:
+	# Paved city blocks sit between the connected roads; the old grass plane is only a hidden base now.
+	var paving_colors: Array[Color] = [
+		Color(0.34, 0.35, 0.35),
+		Color(0.31, 0.325, 0.33),
+		Color(0.37, 0.37, 0.36),
+		Color(0.29, 0.305, 0.31)
+	]
+	var parking_marks: Array[Transform3D] = []
+	var curb_marks: Array[Transform3D] = []
+	var lot_index := 0
+	for block_x in [-120, -40, 40, 120]:
+		for block_z in [-120, -40, 40, 120]:
+			var lot_color: Color = paving_colors[lot_index % paving_colors.size()]
+			_make_box(Vector3(float(block_x), -0.005, float(block_z)), Vector3(64.0, 0.09, 64.0), lot_color, false)
+			# Fine curb strips visually separate pedestrian space from building plots.
+			for side in [-1, 1]:
+				curb_marks.append(Transform3D(Basis(), Vector3(float(block_x) + float(side) * 31.5, 0.075, float(block_z))))
+				curb_marks.append(Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(float(block_x), 0.075, float(block_z) + float(side) * 31.5)))
+			# Mark a small parking court in alternating blocks, rather than filling every plot with props.
+			if lot_index % 3 == 0:
+				for bay in range(5):
+					var bay_x := float(block_x) - 20.0 + float(bay) * 10.0
+					parking_marks.append(Transform3D(Basis(), Vector3(bay_x, 0.055, float(block_z) + 25.0)))
+					parking_marks.append(Transform3D(Basis(), Vector3(bay_x, 0.055, float(block_z) + 14.0)))
+			lot_index += 1
+	_add_box_multimesh("Urban_Lot_Curb_Details", Vector3(0.16, 0.035, 63.0), Color(0.53, 0.54, 0.53), curb_marks)
+	_add_box_multimesh("Urban_Parking_Bay_Marks", Vector3(0.12, 0.025, 10.0), Color(0.78, 0.79, 0.76), parking_marks)
 
 func _build_real_city_assets() -> void:
 	# Imported CC0 buildings replace the placeholder box towers.
