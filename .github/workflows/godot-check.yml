@@ -160,6 +160,14 @@ jobs:
             echo "Per-wheel turning speed calculation did not initialize."
             exit 1
           fi
+          if ! grep -F "Steering response test passed: gradual input ramp and controlled return to center" runtime-check.log; then
+            echo "Rate-limited steering response validation did not pass."
+            exit 1
+          fi
+          if ! grep -F "Steering response: rate-limited steering input with smooth return to center" runtime-check.log; then
+            echo "Rate-limited steering response did not initialize."
+            exit 1
+          fi
           if ! grep -F "Brake logic: service brake reduces both forward and reverse speed before direction changes" runtime-check.log; then
             echo "Forward/reverse service brake logic did not initialize."
             exit 1
