@@ -236,7 +236,8 @@ jobs:
             echo "Commercial street shopfronts were not created."
             exit 1
           fi
-          if ! grep -F "Urban parking courts: 30 marked bays with divider lines, end stops and wheel-stop blocks" runtime-check.log; then
+          if ! grep -F "Urban parking courts: 30 marked bays with divider lines, end stops and wheel-stop blocks" runtime-check.log
+          grep -F "Parked city vehicles: 12 static vehicles across marked parking courts using" runtime-check.log; then
             echo "The marked urban parking courts were not created."
             exit 1
           fi
