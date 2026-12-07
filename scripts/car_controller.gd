@@ -44,6 +44,9 @@ var suspension_velocities: Array[float] = []
 var suspension_front_axles: Array[bool] = []
 var suspension_side_signs: Array[float] = []
 var suspension_contact_diagnostic_logged := false
+var vehicle_damage := 0.0
+var collision_damage_cooldown := 0.0
+var last_collision_impact := 0.0
 
 func _ready() -> void:
 	_build_vehicle()
@@ -88,7 +91,8 @@ func _physics_process(delta: float) -> void:
 	var handbrake := handbrake_pressed or Input.is_key_pressed(KEY_SPACE)
 
 	if forward_input > 0.0:
-		speed = move_toward(speed, max_speed * forward_input, acceleration * delta)
+		var engine_health_factor := 1.0 - clampf(vehicle_damage / 100.0, 0.0, 0.85) * 0.62
+		speed = move_toward(speed, max_speed * engine_health_factor * forward_input, acceleration * engine_health_factor * delta)
 	elif forward_input < 0.0:
 		if speed > 0.8:
 			speed = move_toward(speed, 0.0, braking * delta)
@@ -140,7 +144,23 @@ func _physics_process(delta: float) -> void:
 		rotate_y(yaw_rate_state * delta)
 	velocity = global_transform.basis * local_velocity
 	velocity.y -= 22.0 * delta
+	var pre_collision_velocity := velocity
+	collision_damage_cooldown = maxf(0.0, collision_damage_cooldown - delta)
+	last_collision_impact = 0.0
 	move_and_slide()
+	if collision_damage_cooldown <= 0.0:
+		for collision_index in range(get_slide_collision_count()):
+			var collision := get_slide_collision(collision_index)
+			var impact_normal: Vector3 = collision.get_normal()
+			if absf(impact_normal.y) > 0.65:
+				continue
+			var impact_speed := absf(pre_collision_velocity.dot(impact_normal))
+			if impact_speed > last_collision_impact:
+				last_collision_impact = impact_speed
+		if last_collision_impact > 5.0:
+			vehicle_damage = clampf(vehicle_damage + (last_collision_impact - 4.0) * 1.45, 0.0, 100.0)
+			collision_damage_cooldown = 0.65
+			print("Vehicle collision damage: ", snappedf(vehicle_damage, 0.1), "% | impact ", snappedf(last_collision_impact, 0.1), " m/s")
 	if is_on_floor():
 		velocity.y = 0.0
 	_update_suspension(delta)
