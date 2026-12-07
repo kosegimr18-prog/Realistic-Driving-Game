@@ -175,6 +175,7 @@ func _load_imported_vehicle() -> void:
 	imported_vehicle.rotation.y = PI / 2.0
 	imported_vehicle.position.y = 0.21
 	visual_root.add_child(imported_vehicle)
+	print("Loaded CC0 vehicle model: ", MODEL_PATH)
 
 func _build_cockpit() -> void:
 	# Dark cabin surfaces and restrained emissive details make the interior camera useful.
