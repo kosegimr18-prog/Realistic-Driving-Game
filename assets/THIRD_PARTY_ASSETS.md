@@ -27,7 +27,7 @@ The previously tested Ferrari 250 GTO OGG sample is no longer used by the active
 - Files: `assets/textures/asphalt_02_albedo.jpg`, `asphalt_02_normal.jpg`, and `asphalt_02_roughness.jpg`.
 - License: CC0 1.0 Universal, public domain dedication; commercial use and modification are permitted without attribution.
 - Use: world-triplanar asphalt albedo, OpenGL normal, and roughness maps on the connected road network.
-- Build integration: GitHub Actions fetches the 4K JPG maps before Godot import.
+- Build integration: GitHub Actions fetches the 2K JPG maps before Godot import.
 
 ## City architecture models
 
