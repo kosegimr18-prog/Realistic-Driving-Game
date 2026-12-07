@@ -26,17 +26,6 @@ jobs:
           test -s assets/vehicles/spectral_gt_rs_game_ready.glb
           echo "Downloaded CC0 vehicle model ($(du -h assets/vehicles/spectral_gt_rs_game_ready.glb | cut -f1))"
 
-      - name: Download recorded CC BY 4.0 engine sound
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p assets/audio
-          curl -fL --retry 3 --retry-delay 2 \
-            "https://upload.wikimedia.org/wikipedia/commons/8/8a/Ferrari_250_GTO%2C_Engine_Sound.ogg" \
-            -o assets/audio/ferrari_250_gto_engine.ogg
-          test -s assets/audio/ferrari_250_gto_engine.ogg
-          echo "Downloaded recorded engine sound ($(du -h assets/audio/ferrari_250_gto_engine.ogg | cut -f1))"
-
       - name: Download CC0 engine RPM loop layers
         shell: bash
         run: |
