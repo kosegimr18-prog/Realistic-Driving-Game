@@ -187,8 +187,24 @@ jobs:
             echo "The dynamic day-night lighting cycle did not initialize."
             exit 1
           fi
-          if ! grep -F "Weather system: GPU rain particles and wet-road grip response" runtime-check.log; then
-            echo "The rain weather system did not initialize."
+          if ! grep -F "Weather system: selectable sunny, cloudy, rain, fog and storm presets" runtime-check.log; then
+            echo "Selectable weather presets did not initialize."
+            exit 1
+          fi
+          if ! grep -F "Weather preset applied: SUNNY" runtime-check.log; then
+            echo "The default sunny weather preset was not applied."
+            exit 1
+          fi
+          if ! grep -F "Graphics settings: four runtime quality presets with shadow, fog and particle scaling" runtime-check.log; then
+            echo "Runtime graphics quality presets did not initialize."
+            exit 1
+          fi
+          if ! grep -F "Graphics quality applied: HIGH" runtime-check.log; then
+            echo "The default high graphics preset was not applied."
+            exit 1
+          fi
+          if ! grep -F "Urban street furniture: benches, litter bins and pedestrian bollards instanced" runtime-check.log; then
+            echo "The detailed urban street furniture was not created."
             exit 1
           fi
           if ! grep -F "Vehicle damage system: impact-based condition, reduced engine power, braking and tyre grip" runtime-check.log; then
