@@ -36,6 +36,7 @@ var imported_steering_pivot: Node3D
 
 func _ready() -> void:
 	_build_vehicle()
+	print("Vehicle handling model: speed-aware bicycle steering, chassis pitch and cornering roll")
 
 func _exit_tree() -> void:
 	if is_instance_valid(engine_audio):
