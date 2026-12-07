@@ -34,6 +34,10 @@ func _exit_tree() -> void:
 	if is_instance_valid(engine_audio):
 		engine_audio.stop()
 		engine_audio.stream = null
+	imported_wheel_nodes.clear()
+	imported_front_wheels.clear()
+	wheel_nodes.clear()
+	front_wheels.clear()	
 
 func _physics_process(delta: float) -> void:
 	var forward_input := Input.get_action_strength("accelerate") - Input.get_action_strength("brake")
