@@ -53,6 +53,7 @@ func _ready() -> void:
 	_setup_input()
 	_build_environment()
 	_build_weather_system()
+	print("Weather system: GPU rain particles and wet-road grip response")
 	print("Dynamic day-night cycle: animated sky, ambient light, fog and sun over 12 minutes")
 	_build_traffic_signals()
 	_build_pedestrians()
