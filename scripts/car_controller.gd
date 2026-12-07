@@ -34,10 +34,16 @@ var imported_front_wheels: Array[MeshInstance3D] = []
 var imported_wheel_spin_pivots: Array[Node3D] = []
 var imported_front_steer_pivots: Array[Node3D] = []
 var imported_steering_pivot: Node3D
+var suspension_mounts: Array[Node3D] = []
+var suspension_rays: Array[RayCast3D] = []
+var suspension_rest_positions: Array[Vector3] = []
+var suspension_offsets: Array[float] = []
+var suspension_velocities: Array[float] = []
 
 func _ready() -> void:
 	_build_vehicle()
 	print("Vehicle handling model: two-axle tyre forces, dynamic axle load transfer, yaw damping and handbrake oversteer")
+	print("Independent suspension: four raycast wheels with spring-damper travel")
 
 func _exit_tree() -> void:
 	if is_instance_valid(engine_audio):
@@ -125,6 +131,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	if is_on_floor():
 		velocity.y = 0.0
+	_update_suspension(delta)
 	var yaw_rate: float = yaw_rate_state
 
 	# Keep the speed readout tied to actual post-collision motion.
@@ -319,6 +326,11 @@ func _load_imported_vehicle() -> void:
 	print("Loaded CC0 vehicle model: ", MODEL_PATH, " | hub-centered wheel rigs: ", imported_wheel_spin_pivots.size(), " | steerable front hubs: ", imported_front_steer_pivots.size(), " | imported cockpit steering pivot: ", is_instance_valid(imported_steering_pivot), " | cockpit wheel present: ", is_instance_valid(imported_steering_pivot) or is_instance_valid(steering_wheel_visual))
 
 func _build_imported_wheel_rigs(root: Node3D) -> void:
+	suspension_mounts.clear()
+	suspension_rays.clear()
+	suspension_rest_positions.clear()
+	suspension_offsets.clear()
+	suspension_velocities.clear()
 	for axle_name in ["Front_Left", "Front_Right", "Rear_Left", "Rear_Right"]:
 		var tire := root.find_child(axle_name + "_Tire", true, false) as MeshInstance3D
 		if tire == null:
@@ -339,8 +351,52 @@ func _build_imported_wheel_rigs(root: Node3D) -> void:
 			part.reparent(spin_pivot, true)
 			imported_wheel_nodes.append(part)
 		imported_wheel_spin_pivots.append(spin_pivot)
+		# A separate mount lets each wheel move vertically without disturbing steering or spin.
+		var suspension_mount := Node3D.new()
+		suspension_mount.name = axle_name + "_Suspension_Mount"
+		root.add_child(suspension_mount)
+		suspension_mount.global_transform = steer_pivot.global_transform
+		steer_pivot.reparent(suspension_mount, true)
+		suspension_mounts.append(suspension_mount)
+		suspension_rest_positions.append(suspension_mount.position)
+		suspension_offsets.append(0.0)
+		suspension_velocities.append(0.0)
+		# The ray starts above the hub and measures the road beneath this individual tyre.
+		var suspension_ray := RayCast3D.new()
+		suspension_ray.name = axle_name + "_Suspension_Raycast"
+		suspension_ray.position = root.to_local(tire.global_position) + Vector3(0.0, 0.55, 0.0)
+		suspension_ray.target_position = Vector3(0.0, -1.65, 0.0)
+		suspension_ray.collision_mask = 1
+		suspension_ray.enabled = true
+		suspension_ray.add_exception(self)
+		root.add_child(suspension_ray)
+		suspension_rays.append(suspension_ray)
 		if axle_name.begins_with("Front"):
 			imported_front_steer_pivots.append(steer_pivot)
+	print("Independent suspension raycasts: ", suspension_rays.size(), " | spring-damper wheel mounts: ", suspension_mounts.size())
+
+func _update_suspension(delta: float) -> void:
+	if suspension_mounts.size() != suspension_rays.size():
+		return
+	const TYRE_RADIUS := 0.405
+	const REST_LENGTH := 0.55
+	const MAX_COMPRESSION := 0.18
+	const MAX_DROOP := 0.12
+	const SPRING_RATE := 190.0
+	const DAMPING_RATE := 26.0
+	for i in range(suspension_rays.size()):
+		var ray := suspension_rays[i]
+		ray.force_raycast_update()
+		var target_offset := -MAX_DROOP
+		if ray.is_colliding():
+			var hit_distance := ray.global_position.distance_to(ray.get_collision_point())
+			var measured_suspension_length := maxf(hit_distance - TYRE_RADIUS, 0.0)
+			target_offset = clampf(REST_LENGTH - measured_suspension_length, -MAX_DROOP, MAX_COMPRESSION)
+		# A damped spring filters road-height changes without making all four wheels rigid.
+		var spring_acceleration := (target_offset - suspension_offsets[i]) * SPRING_RATE - suspension_velocities[i] * DAMPING_RATE
+		suspension_velocities[i] += spring_acceleration * delta
+		suspension_offsets[i] = clampf(suspension_offsets[i] + suspension_velocities[i] * delta, -MAX_DROOP, MAX_COMPRESSION)
+		suspension_mounts[i].position = suspension_rest_positions[i] + Vector3.UP * suspension_offsets[i]
 
 func _collect_named_wheel_parts(root: Node, prefix: String, result: Array[MeshInstance3D]) -> void:
 	for child in root.get_children():
