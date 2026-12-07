@@ -10,6 +10,11 @@ var speed_label: Label
 var traffic_cars: Array[Node3D] = []
 var traffic_speeds: Array[float] = []
 var city_model_count := 0
+var city_model_scenes: Dictionary = {}
+
+func _exit_tree() -> void:
+	# City GLBs are loaded without the global resource cache; release our scene refs on exit.
+	city_model_scenes.clear()
 
 func _ready() -> void:
 	randomize()
@@ -159,7 +164,11 @@ func _spawn_city_model(model_path: String, world_position: Vector3, model_scale:
 	if not ResourceLoader.exists(model_path):
 		push_warning("City model is missing: " + model_path)
 		return
-	var packed_model := load(model_path) as PackedScene
+	var packed_model := city_model_scenes.get(model_path) as PackedScene
+	if packed_model == null:
+		packed_model = ResourceLoader.load(model_path, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE_DEEP) as PackedScene
+		if packed_model != null:
+			city_model_scenes[model_path] = packed_model
 	if packed_model == null:
 		push_warning("City model could not be imported: " + model_path)
 		return
