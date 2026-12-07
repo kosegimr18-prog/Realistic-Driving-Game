@@ -4,6 +4,7 @@ const CAR_SCRIPT = preload("res://scripts/car_controller.gd")
 var car: CharacterBody3D
 var camera: Camera3D
 var camera_offset := Vector3(0, 5.2, 10.5)
+var cockpit_camera := false
 var speed_label: Label
 var traffic_cars: Array[Node3D] = []
 var traffic_speeds: Array[float] = []
@@ -20,13 +21,19 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_update_traffic(delta)
 	if is_instance_valid(car) and is_instance_valid(camera):
-		var target := car.global_position + car.global_transform.basis * camera_offset
-		var follow_speed: float = 4.0 + minf(abs(float(car.get("speed"))) * 0.035, 1.5)
-		camera.global_position = camera.global_position.lerp(target, 1.0 - exp(-follow_speed * delta))
+		if cockpit_camera:
+			var cockpit_target := car.global_transform * Vector3(0.0, 1.58, -0.15)
+			camera.global_position = camera.global_position.lerp(cockpit_target, 1.0 - exp(-12.0 * delta))
+			var look_target := car.global_position + car.global_transform.basis * Vector3(0.0, 1.35, -18.0)
+			camera.look_at(look_target, Vector3.UP)
+		else:
+			var target := car.global_position + car.global_transform.basis * camera_offset
+			var follow_speed: float = 4.0 + minf(abs(float(car.get("speed"))) * 0.035, 1.5)
+			camera.global_position = camera.global_position.lerp(target, 1.0 - exp(-follow_speed * delta))
+			camera.look_at(car.global_position + Vector3(0, 1.0, 0), Vector3.UP)
 		if is_instance_valid(speed_label):
 			var kmh := int(abs(float(car.get("speed"))) * 3.6)
 			speed_label.text = "SPEED  %03d km/h     %s" % [kmh, "R" if float(car.get("speed")) < -0.2 else "D"]
-		camera.look_at(car.global_position + Vector3(0, 1.0, 0), Vector3.UP)
 
 func _setup_input() -> void:
 	_add_key("accelerate", KEY_W)
@@ -37,6 +44,7 @@ func _setup_input() -> void:
 	_add_key("steer_left", KEY_LEFT)
 	_add_key("steer_right", KEY_D)
 	_add_key("steer_right", KEY_RIGHT)
+	_add_key("handbrake", KEY_SPACE)
 
 func _add_key(action: String, keycode: Key) -> void:
 	if not InputMap.has_action(action):
@@ -243,6 +251,16 @@ func _build_hud() -> void:
 	_make_touch_button(layer, "▶", Vector2(122, -125), Vector2(82, 82), "steer_right")
 	_make_touch_button(layer, "BRAKE", Vector2(-218, -125), Vector2(92, 82), "brake")
 	_make_touch_button(layer, "GAS", Vector2(-112, -125), Vector2(92, 82), "accelerate")
+	_make_touch_button(layer, "HANDBRAKE", Vector2(-320, -125), Vector2(92, 82), "handbrake")
+	var camera_button := Button.new()
+	camera_button.text = "CAMERA"
+	camera_button.size = Vector2(124, 52)
+	camera_button.anchor_left = 1.0
+	camera_button.anchor_right = 1.0
+	camera_button.position = Vector2(-148, 24)
+	camera_button.add_theme_font_size_override("font_size", 18)
+	camera_button.pressed.connect(_toggle_camera)
+	layer.add_child(camera_button)
 
 func _make_touch_button(layer: CanvasLayer, caption: String, offset: Vector2, size: Vector2, action: String) -> void:
 	var button := Button.new()
@@ -258,3 +276,8 @@ func _make_touch_button(layer: CanvasLayer, caption: String, offset: Vector2, si
 	button.button_down.connect(func(): car.call("set_control", action, true))
 	button.button_up.connect(func(): car.call("set_control", action, false))
 	layer.add_child(button)
+
+func _toggle_camera() -> void:
+	cockpit_camera = not cockpit_camera
+	if is_instance_valid(camera):
+		camera.fov = 82.0 if cockpit_camera else 72.0
