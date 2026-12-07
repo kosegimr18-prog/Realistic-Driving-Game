@@ -4,7 +4,8 @@ const CAR_SCRIPT = preload("res://scripts/car_controller.gd")
 var car: CharacterBody3D
 var camera: Camera3D
 var camera_offset := Vector3(0, 5.2, 10.5)
-var cockpit_camera := false
+var camera_mode := 0
+var camera_button: Button
 var speed_label: Label
 var traffic_cars: Array[Node3D] = []
 var traffic_speeds: Array[float] = []
@@ -21,11 +22,16 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_update_traffic(delta)
 	if is_instance_valid(car) and is_instance_valid(camera):
-		if cockpit_camera:
+		if camera_mode == 1:
 			var cockpit_target := car.global_transform * Vector3(0.0, 1.58, -0.15)
 			camera.global_position = camera.global_position.lerp(cockpit_target, 1.0 - exp(-12.0 * delta))
 			var look_target := car.global_position + car.global_transform.basis * Vector3(0.0, 1.35, -18.0)
 			camera.look_at(look_target, Vector3.UP)
+		elif camera_mode == 2:
+			var hood_target := car.global_transform * Vector3(0.0, 1.72, -1.48)
+			camera.global_position = camera.global_position.lerp(hood_target, 1.0 - exp(-12.0 * delta))
+			var hood_look := car.global_position + car.global_transform.basis * Vector3(0.0, 1.2, -24.0)
+			camera.look_at(hood_look, Vector3.UP)
 		else:
 			var target := car.global_position + car.global_transform.basis * camera_offset
 			var follow_speed: float = 4.0 + minf(abs(float(car.get("speed"))) * 0.035, 1.5)
@@ -252,8 +258,8 @@ func _build_hud() -> void:
 	_make_touch_button(layer, "BRAKE", Vector2(-218, -125), Vector2(92, 82), "brake")
 	_make_touch_button(layer, "GAS", Vector2(-112, -125), Vector2(92, 82), "accelerate")
 	_make_touch_button(layer, "HANDBRAKE", Vector2(-320, -125), Vector2(92, 82), "handbrake")
-	var camera_button := Button.new()
-	camera_button.text = "CAMERA"
+	camera_button = Button.new()
+	camera_button.text = "CAM: REAR"
 	camera_button.size = Vector2(124, 52)
 	camera_button.anchor_left = 1.0
 	camera_button.anchor_right = 1.0
@@ -278,6 +284,8 @@ func _make_touch_button(layer: CanvasLayer, caption: String, offset: Vector2, si
 	layer.add_child(button)
 
 func _toggle_camera() -> void:
-	cockpit_camera = not cockpit_camera
+	camera_mode = (camera_mode + 1) % 3
 	if is_instance_valid(camera):
-		camera.fov = 82.0 if cockpit_camera else 72.0
+		camera.fov = 82.0 if camera_mode == 1 else 74.0 if camera_mode == 2 else 72.0
+	if is_instance_valid(camera_button):
+		camera_button.text = ["CAM: REAR", "CAM: COCKPIT", "CAM: HOOD"][camera_mode]
