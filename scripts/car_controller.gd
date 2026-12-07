@@ -23,6 +23,7 @@ var wheel_nodes: Array[MeshInstance3D] = []
 var front_wheels: Array[MeshInstance3D] = []
 var visual_steer := 0.0
 var previous_speed := 0.0
+var yaw_rate_state := 0.0
 var steering_wheel_visual: MeshInstance3D
 var brake_lamp_materials: Array[StandardMaterial3D] = []
 var engine_audio: AudioStreamPlayer3D
@@ -36,7 +37,7 @@ var imported_steering_pivot: Node3D
 
 func _ready() -> void:
 	_build_vehicle()
-	print("Vehicle handling model: speed-aware bicycle steering, front/rear tyre grip, handbrake oversteer and chassis weight transfer")
+	print("Vehicle handling model: speed-aware two-axle tyre-force dynamics, front/rear slip angles, handbrake oversteer and chassis weight transfer")
 
 func _exit_tree() -> void:
 	if is_instance_valid(engine_audio):
@@ -80,30 +81,44 @@ func _physics_process(delta: float) -> void:
 
 	var speed_ratio := clampf(abs(speed) / max_speed, 0.0, 1.0)
 	var steering_factor := lerpf(1.0, high_speed_steering_scale, speed_ratio)
-	# Bicycle-model steering: road-wheel angle and yaw rate scale with speed and wheelbase.
-	# Reverse motion naturally reverses the yaw direction without a separate steering hack.
 	var wheelbase: float = 2.65
+	var cg_to_front_axle: float = 1.25
+	var cg_to_rear_axle: float = wheelbase - cg_to_front_axle
 	var road_wheel_angle: float = steer_input * 0.35 * steering_factor
-	var yaw_rate: float = clampf((speed / wheelbase) * tan(road_wheel_angle), -1.25, 1.25)
-	if abs(speed) > 0.08 and abs(steer_input) > 0.01:
-		rotate_y(yaw_rate * delta)
 
-	# Resolve tyre forces in the vehicle's local frame with separate front/rear grip.
+	# Two-axle bicycle dynamics: calculate front and rear slip angles separately,
+	# then resolve lateral tyre forces and their yaw moment around the vehicle CG.
 	var local_velocity := global_transform.basis.inverse() * velocity
-	var front_tyre_grip: float = grip * lerpf(1.0, 0.82, speed_ratio)
-	var rear_tyre_grip: float = (handbrake_grip if handbrake else grip) * lerpf(1.0, 0.90, speed_ratio)
-	var front_lateral_response: float = clampf(front_tyre_grip * delta * (0.45 + speed_ratio), 0.0, 1.0)
-	var rear_lateral_response: float = clampf(rear_tyre_grip * delta * (0.45 + speed_ratio), 0.0, 1.0)
-	# The rear axle contributes slightly more to lateral damping; releasing it with
-	# the handbrake allows controlled oversteer instead of making the whole car weightless.
-	var lateral_response: float = front_lateral_response * 0.44 + rear_lateral_response * 0.56
-	local_velocity.x = lerpf(local_velocity.x, 0.0, lateral_response)
+	var longitudinal_speed: float = -local_velocity.z
+	var mass_kg: float = 1450.0
+	var yaw_inertia: float = 2450.0
+	var front_mu: float = clampf(grip / 8.5, 0.35, 1.35) * lerpf(1.0, 0.92, speed_ratio)
+	var rear_grip_setting: float = handbrake_grip if handbrake else grip
+	var rear_mu: float = clampf(rear_grip_setting / 8.5, 0.12, 1.35) * lerpf(1.0, 0.94, speed_ratio)
+	var tyre_force_ramp: float = clampf(absf(longitudinal_speed) / 2.5, 0.0, 1.0)
+	var speed_direction: float = 1.0 if longitudinal_speed >= 0.0 else -1.0
+	var front_slip_angle: float = atan2(local_velocity.x + yaw_rate_state * cg_to_front_axle, maxf(absf(longitudinal_speed), 2.0)) - road_wheel_angle * speed_direction
+	var rear_slip_angle: float = atan2(local_velocity.x - yaw_rate_state * cg_to_rear_axle, maxf(absf(longitudinal_speed), 2.0))
+	var front_cornering_stiffness: float = 52000.0
+	var rear_cornering_stiffness: float = 56000.0
+	var front_normal_load: float = mass_kg * 9.81 * (cg_to_rear_axle / wheelbase)
+	var rear_normal_load: float = mass_kg * 9.81 * (cg_to_front_axle / wheelbase)
+	var front_lateral_force: float = clampf(-front_slip_angle * front_cornering_stiffness * tyre_force_ramp, -front_mu * front_normal_load, front_mu * front_normal_load)
+	var rear_lateral_force: float = clampf(-rear_slip_angle * rear_cornering_stiffness * tyre_force_ramp, -rear_mu * rear_normal_load, rear_mu * rear_normal_load)
+	var lateral_acceleration_from_tyres: float = (front_lateral_force + rear_lateral_force) / mass_kg
+	var yaw_acceleration_from_tyres: float = (front_lateral_force * cg_to_front_axle - rear_lateral_force * cg_to_rear_axle) / yaw_inertia
+	local_velocity.x += lateral_acceleration_from_tyres * delta
 	local_velocity.z = move_toward(local_velocity.z, -speed, (grip * 1.6) * delta)
+	yaw_rate_state += yaw_acceleration_from_tyres * delta
+	yaw_rate_state = clampf(yaw_rate_state, -1.8, 1.8)
+	if absf(yaw_rate_state) > 0.0005:
+		rotate_y(yaw_rate_state * delta)
 	velocity = global_transform.basis * local_velocity
 	velocity.y -= 22.0 * delta
 	move_and_slide()
 	if is_on_floor():
 		velocity.y = 0.0
+	var yaw_rate: float = yaw_rate_state
 
 	# Keep the speed readout tied to actual post-collision motion.
 	var actual_local_velocity := global_transform.basis.inverse() * velocity
