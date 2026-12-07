@@ -135,8 +135,12 @@ jobs:
             echo "The expected CC0 city models did not all load in the main scene."
             exit 1
           fi
-          if ! grep -F "Loaded detailed CC0 traffic vehicles: 6 / 6" runtime-check.log; then
+          if ! grep -F "Loaded detailed CC0 traffic vehicles: 10 / 10" runtime-check.log; then
             echo "The detailed CC0 traffic vehicles did not load."
+            exit 1
+          fi
+          if ! grep -F "Configured traffic routes: north-south and east-west" runtime-check.log; then
+            echo "The north-south and east-west traffic routes were not configured."
             exit 1
           fi
           if ! grep -F "Built working traffic signal heads: 4" runtime-check.log; then
