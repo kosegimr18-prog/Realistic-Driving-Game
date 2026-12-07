@@ -23,6 +23,9 @@ var visual_steer := 0.0
 var steering_wheel_visual: MeshInstance3D
 var brake_lamp_materials: Array[StandardMaterial3D] = []
 var engine_audio: AudioStreamPlayer3D
+var engine_rpm := 900.0
+var imported_wheel_nodes: Array[MeshInstance3D] = []
+var imported_front_wheels: Array[MeshInstance3D] = []
 
 func _ready() -> void:
 	_build_vehicle()
@@ -57,8 +60,10 @@ func _physics_process(delta: float) -> void:
 
 	var speed_ratio := clampf(abs(speed) / max_speed, 0.0, 1.0)
 	var steering_factor := lerpf(1.0, high_speed_steering_scale, speed_ratio)
-	if abs(speed) > 0.15:
-		rotate_y(steer_input * steering_speed * steering_factor * delta * sign(speed))
+	# Steering authority builds smoothly with speed, but remains available while crawling.
+	var steering_authority := clampf(abs(speed) / 5.0, 0.22, 1.0)
+	if abs(speed) > 0.08 and abs(steer_input) > 0.01:
+		rotate_y(steer_input * steering_speed * steering_factor * steering_authority * delta * sign(speed))
 
 	# Resolve motion in the car's local frame so lateral tyre grip is controllable.
 	var local_velocity := global_transform.basis.inverse() * velocity
@@ -83,13 +88,20 @@ func _physics_process(delta: float) -> void:
 		lamp_material.emission_energy_multiplier = 1.8 if brake_pressed or Input.get_action_strength("brake") > 0.1 or handbrake else 0.18
 	if is_instance_valid(engine_audio):
 		var throttle_amount := 1.0 if gas_pressed else Input.get_action_strength("accelerate")
-		var engine_load := clampf(maxf(abs(speed) / max_speed, throttle_amount * 0.42), 0.0, 1.0)
-		engine_audio.pitch_scale = 0.82 + engine_load * 0.62
-		engine_audio.volume_db = -14.0 + engine_load * 5.0
+		var engine_load := clampf(maxf(abs(speed) / max_speed, throttle_amount), 0.0, 1.0)
+		var target_rpm := 900.0 + throttle_amount * 3900.0 + speed_ratio * 650.0
+		engine_rpm = move_toward(engine_rpm, target_rpm, (5200.0 if throttle_amount > 0.05 else 2500.0) * delta)
+		var rpm_ratio := clampf((engine_rpm - 800.0) / 4700.0, 0.0, 1.0)
+		engine_audio.pitch_scale = lerpf(0.74, 1.62, rpm_ratio)
+		engine_audio.volume_db = lerpf(-19.0, -7.5, rpm_ratio) - (2.0 if throttle_amount < 0.05 else 0.0)
 	for wheel in wheel_nodes:
 		wheel.rotate_x(-speed * delta / 0.38)
 	for wheel in front_wheels:
 		wheel.rotation.y = -visual_steer * 0.32
+	for wheel in imported_wheel_nodes:
+		wheel.rotate_object_local(Vector3(0.0, 0.0, 1.0), -speed * delta / 0.36)
+	for wheel in imported_front_wheels:
+		wheel.rotate_y(-visual_steer * 0.32)
 
 func _build_vehicle() -> void:
 	var collider := CollisionShape3D.new()
@@ -201,15 +213,31 @@ func _load_imported_vehicle() -> void:
 	if imported_vehicle == null:
 		push_warning("Imported vehicle root is not Node3D; using the built-in fallback car.")
 		return
+	imported_wheel_nodes.clear()
+	imported_front_wheels.clear()
+	_collect_imported_wheels(imported_vehicle)
 	for fallback_part in visual_root.get_children():
 		if fallback_part is VisualInstance3D:
-			(fallback_part as VisualInstance3D).visible = false
+			if fallback_part in wheel_nodes and imported_wheel_nodes.is_empty():
+				(fallback_part as VisualInstance3D).visible = true
+			else:
+				(fallback_part as VisualInstance3D).visible = false
 	imported_vehicle.name = "CC0_Realistic_Vehicle"
 	# Source model faces +X; the game road direction is -Z.
 	imported_vehicle.rotation.y = PI / 2.0
 	imported_vehicle.position.y = 0.21
 	visual_root.add_child(imported_vehicle)
-	print("Loaded CC0 vehicle model: ", MODEL_PATH)
+	print("Loaded CC0 vehicle model: ", MODEL_PATH, " | animated wheel meshes: ", imported_wheel_nodes.size())
+
+func _collect_imported_wheels(root: Node) -> void:
+	for child in root.get_children():
+		var node_name := child.name.to_lower()
+		if child is MeshInstance3D and ("wheel" in node_name or "tire" in node_name or "tyre" in node_name):
+			var wheel_mesh := child as MeshInstance3D
+			imported_wheel_nodes.append(wheel_mesh)
+			if "front" in node_name or "fl" in node_name or "fr" in node_name:
+				imported_front_wheels.append(wheel_mesh)
+		_collect_imported_wheels(child)
 
 func _build_cockpit() -> void:
 	# Dark cabin surfaces and restrained emissive details make the interior camera useful.
