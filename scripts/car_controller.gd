@@ -27,6 +27,11 @@ var engine_audio: AudioStreamPlayer3D
 func _ready() -> void:
 	_build_vehicle()
 
+func _exit_tree() -> void:
+	if is_instance_valid(engine_audio):
+		engine_audio.stop()
+		engine_audio.stream = null
+
 func _physics_process(delta: float) -> void:
 	var forward_input := Input.get_action_strength("accelerate") - Input.get_action_strength("brake")
 	var steer_input := Input.get_action_strength("steer_left") - Input.get_action_strength("steer_right")
