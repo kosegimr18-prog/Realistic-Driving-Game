@@ -171,6 +171,10 @@ jobs:
             echo "The four suspension raycasts did not all contact the road."
             exit 1
           fi
+          if ! grep -F "Vehicle suspension dynamics: terrain contact, spring-damper travel and acceleration load transfer" runtime-check.log; then
+            echo "The updated suspension load-transfer model did not initialize."
+            exit 1
+          fi
           grep -F "Loaded CC0 city models: 30" runtime-check.log
 
       - name: Export debug APK
