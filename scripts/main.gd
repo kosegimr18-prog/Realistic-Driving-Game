@@ -138,15 +138,19 @@ func _build_city_grid() -> void:
 	# A connected street grid replaces the original single straight test road.
 	var crosswalks: Array[Transform3D] = []
 	var lane_marks: Array[Transform3D] = []
+	var stop_line_marks: Array[Transform3D] = []
 	for road_z in [-160, -80, 0, 80, 160]:
 		_make_box(Vector3(0, 0.012, float(road_z)), Vector3(500, 0.14, 10.5), Color(0.105, 0.112, 0.125), false, asphalt_material)
 		_make_box(Vector3(0, 0.105, float(road_z) - 6.7), Vector3(500, 0.22, 2.6), Color(0.38, 0.39, 0.38), false)
 		_make_box(Vector3(0, 0.105, float(road_z) + 6.7), Vector3(500, 0.22, 2.6), Color(0.38, 0.39, 0.38), false)
 		for x in range(-240, 245, 12):
 			lane_marks.append(Transform3D(Basis(), Vector3(float(x), 0.095, float(road_z))))
-		for stripe in range(10):
-			crosswalks.append(Transform3D(Basis(), Vector3(-5.2 + float(stripe) * 1.15, 0.11, float(road_z) + 7.8)))
-	var stop_line_marks: Array[Transform3D] = []
+		for crossing_side in [-1.0, 1.0]:
+			for stripe in range(10):
+				crosswalks.append(Transform3D(Basis(), Vector3(-5.2 + float(stripe) * 1.15, 0.11, float(road_z) + crossing_side * 7.8)))
+		# Stop bars are mirrored for both directions at every east-west crossing.
+		for stop_x in [-167.0, -87.0, 73.0, 153.0]:
+			stop_line_marks.append(Transform3D(Basis(), Vector3(stop_x, 0.105, float(road_z))))
 	for road_x in [-160, -80, 80, 160]:
 		_make_box(Vector3(float(road_x), 0.014, 0), Vector3(10.5, 0.14, 500), Color(0.105, 0.112, 0.125), false, asphalt_material)
 		_make_box(Vector3(float(road_x) - 6.7, 0.105, 0), Vector3(2.6, 0.22, 500), Color(0.38, 0.39, 0.38), false)
