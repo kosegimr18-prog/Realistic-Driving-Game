@@ -11,6 +11,7 @@ var damage_label: Label
 var repair_button: Button
 var fuel_label: Label
 var refuel_button: Button
+var paint_button: Button
 var mission_label: Label
 var money_label: Label
 var mission_marker: MeshInstance3D
@@ -18,6 +19,8 @@ var mission_targets: Array[Vector3] = [Vector3(0.0, 0.0, -120.0), Vector3(80.0, 
 var mission_names: Array[String] = ["Downtown delivery", "East district delivery", "West district delivery"]
 var mission_index := 0
 var player_money := 1000
+var paint_index := 0
+var paint_palette: Array[Color] = [Color(0.035, 0.22, 0.72), Color(0.78, 0.035, 0.025), Color(0.88, 0.88, 0.84), Color(0.035, 0.035, 0.045), Color(0.025, 0.48, 0.28)]
 var has_saved_game := false
 var loaded_car_position := Vector3(0.0, -0.21, 25.0)
 var loaded_car_rotation_y := 0.0
@@ -78,10 +81,12 @@ func _ready() -> void:
 	_build_traffic()
 	_build_car()
 	if has_saved_game:
+		paint_index = clampi(int(_loaded_value("vehicle", "paint_index", 0)), 0, paint_palette.size() - 1)
 		car.position = loaded_car_position
 		car.rotation.y = loaded_car_rotation_y
 		car.set("fuel_liters", clampf(float(_loaded_value("vehicle", "fuel_liters", 55.0)), 0.0, 55.0))
 		car.set("vehicle_damage", clampf(float(_loaded_value("vehicle", "damage", 0.0)), 0.0, 100.0))
+	car.call("apply_vehicle_customization", paint_palette[paint_index], Color(0.16, 0.17, 0.19))
 	_build_camera()
 	_build_hud()
 	_build_mission_system()
@@ -141,6 +146,10 @@ func _process(delta: float) -> void:
 			var fuel_value := float(car.get("fuel_liters"))
 			fuel_label.text = "FUEL  %02d / 55 L" % int(ceil(fuel_value))
 			fuel_label.add_theme_color_override("font_color", Color(0.35, 0.95, 0.55) if fuel_value > 12.0 else Color(1.0, 0.55, 0.22) if fuel_value > 3.0 else Color(1.0, 0.25, 0.2))
+		if is_instance_valid(paint_button):
+			var garage_distance := car.global_position.distance_to(Vector3(-200.0, car.global_position.y, 0.0))
+			paint_button.visible = garage_distance <= 18.0 and absf(float(car.get("speed"))) < 1.0
+			paint_button.text = "PAINT  $250  " + ["BLUE", "RED", "PEARL", "BLACK", "GREEN"][paint_index]
 		if is_instance_valid(refuel_button):
 			var station_distance := car.global_position.distance_to(Vector3(200.0, car.global_position.y, 0.0))
 			refuel_button.visible = station_distance <= 20.0 and absf(float(car.get("speed"))) < 1.0
@@ -1028,6 +1037,28 @@ func _build_hud() -> void:
 	refuel_button.visible = false
 	refuel_button.pressed.connect(_refuel_vehicle)
 	layer.add_child(refuel_button)
+	paint_button = Button.new()
+	paint_button.text = "PAINT  $250"
+	paint_button.size = Vector2(164, 54)
+	paint_button.anchor_left = 1.0
+	paint_button.anchor_right = 1.0
+	paint_button.position = Vector2(-180, 212)
+	paint_button.add_theme_font_size_override("font_size", 16)
+	paint_button.visible = false
+	paint_button.pressed.connect(_customize_vehicle)
+	layer.add_child(paint_button)
+
+func _customize_vehicle() -> void:
+	if not is_instance_valid(car):
+		return
+	var garage_distance := car.global_position.distance_to(Vector3(-200.0, car.global_position.y, 0.0))
+	if garage_distance > 18.0 or absf(float(car.get("speed"))) >= 1.0 or player_money < 250:
+		return
+	player_money -= 250
+	paint_index = (paint_index + 1) % paint_palette.size()
+	car.call("apply_vehicle_customization", paint_palette[paint_index], Color(0.16, 0.17, 0.19))
+	_save_game()
+	print("Garage paint upgrade purchased: ", ["BLUE", "RED", "PEARL", "BLACK", "GREEN"][paint_index], " | cost $250")
 
 func _refuel_vehicle() -> void:
 	if not is_instance_valid(car):
@@ -1088,6 +1119,7 @@ func _save_game() -> void:
 	config.set_value("vehicle", "damage", float(car.get("vehicle_damage")))
 	config.set_value("vehicle", "position", car.position)
 	config.set_value("vehicle", "rotation_y", car.rotation.y)
+	config.set_value("vehicle", "paint_index", paint_index)
 	var result := config.save("user://career_save.cfg")
 	if result != OK:
 		push_warning("Career save failed with error code: %d" % result)
