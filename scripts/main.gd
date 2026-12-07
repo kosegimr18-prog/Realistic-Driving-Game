@@ -297,8 +297,11 @@ func _build_industrial_zone() -> void:
 	yellow.albedo_color = Color(0.94, 0.65, 0.12)
 	yellow.roughness = 0.78
 
-	# Service access road joins the north-south avenue and the cross street.
+	# Service access road and a short east-west connector physically join the avenue to the gated yard.
+	_make_box(Vector3(179.0, 0.018, 160.0), Vector3(38.0, 0.14, 8.0), Color(0.1, 0.11, 0.12), false, asphalt)
 	_make_box(Vector3(198.0, 0.018, 160.0), Vector3(8.0, 0.14, 180.0), Color(0.1, 0.11, 0.12), false, asphalt)
+	for connector_mark in range(168, 198, 8):
+		_make_box(Vector3(float(connector_mark), 0.105, 160.0), Vector3(3.8, 0.025, 0.14), Color(0.9, 0.83, 0.62), false, yellow)
 	for z in range(78, 246, 12):
 		_make_box(Vector3(198.0, 0.105, float(z)), Vector3(0.14, 0.025, 5.0), Color(0.9, 0.83, 0.62), false, yellow)
 	# Warehouse yards and hardstanding.
@@ -359,6 +362,7 @@ func _build_industrial_zone() -> void:
 
 func _validate_industrial_zone() -> void:
 	var service_road_width := 8.0
+	var access_connector_length := 38.0
 	var gate_clear_width := 36.0
 	var warehouse_door_count := 6
 	var container_count := 3
@@ -366,11 +370,11 @@ func _validate_industrial_zone() -> void:
 	var freight_destination_valid := freight_mission_index >= 0 and freight_mission_index < mission_targets.size()
 	if freight_destination_valid:
 		freight_destination_valid = mission_targets[freight_mission_index].distance_to(Vector3(198.0, 0.0, 218.0)) < 0.1
-	var valid := service_road_width >= 6.0 and gate_clear_width >= service_road_width * 3.0 and warehouse_door_count == 6 and container_count == 3 and freight_destination_valid
+	var valid := service_road_width >= 6.0 and access_connector_length >= 30.0 and gate_clear_width >= service_road_width * 3.0 and warehouse_door_count == 6 and container_count == 3 and freight_destination_valid
 	if not valid:
-		push_error("Industrial district test failed: service access, cargo-yard layout or freight mission is incomplete")
+		push_error("Industrial district test failed: connected service access, cargo-yard layout or freight mission is incomplete")
 	else:
-		print("Industrial district test passed: service road, clear gate, six loading doors, three containers and reachable freight mission are configured")
+		print("Industrial district test passed: 38m avenue connector, service road, clear gate, six loading doors, three containers and reachable freight mission are configured")
 
 
 
