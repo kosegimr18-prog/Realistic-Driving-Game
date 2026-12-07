@@ -129,14 +129,14 @@ func _physics_process(delta: float) -> void:
 				layer_weight = sin(layer_blend * PI * 0.5)
 			engine_audio_players[layer_index].volume_db = linear_to_db(maxf(layer_weight, 0.0001)) - 8.0
 	for wheel in wheel_nodes:
-		wheel.rotate_x(-speed * delta / 0.38)
+		wheel.rotate_x(speed * delta / 0.38)
 	for wheel in front_wheels:
 		wheel.rotation.y = -visual_steer * 0.32
 	# Each imported wheel assembly now rotates around a pivot at the hub, not each mesh's origin.
 	for wheel_pivot in imported_wheel_spin_pivots:
-		wheel_pivot.rotate_object_local(Vector3(0.0, 0.0, 1.0), -speed * delta / 0.405)
+		wheel_pivot.rotate_object_local(Vector3(0.0, 0.0, 1.0), speed * delta / 0.405)
 	for steer_pivot in imported_front_steer_pivots:
-		steer_pivot.rotation.y = -visual_steer * 0.38
+		steer_pivot.rotation.y = visual_steer * 0.38
 	if is_instance_valid(imported_steering_pivot):
 		imported_steering_pivot.rotation.z = visual_steer * 0.58
 
