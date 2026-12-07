@@ -106,8 +106,12 @@ jobs:
             echo "The pinned CC0 vehicle model did not activate in the main scene."
             exit 1
           fi
-          if ! grep -F "Loaded recorded engine sound: res://assets/audio/ferrari_250_gto_engine.ogg" runtime-check.log; then
-            echo "The recorded CC BY 4.0 engine sound did not load in the main scene."
+          if ! grep -F "Loaded CC0 engine loop layers: 6" runtime-check.log; then
+            echo "All six CC0 RPM engine loop layers did not load."
+            exit 1
+          fi
+          if ! grep -F "hub-centered wheel rigs: 4 | steerable front hubs: 2" runtime-check.log; then
+            echo "The imported vehicle wheel pivots were not built correctly."
             exit 1
           fi
           if ! grep -F "Loaded CC0 city models: 30" runtime-check.log; then
