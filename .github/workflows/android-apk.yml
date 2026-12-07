@@ -207,6 +207,14 @@ jobs:
             echo "Engine RPM and reverse audio validation failed."
             exit 1
           fi
+          if ! grep -F "Reverse lamp logic test passed: rear white lights activate only in reverse" runtime-check.log; then
+            echo "Reverse lamp state validation failed."
+            exit 1
+          fi
+          if ! grep -F "Reverse lighting: paired rear white lamps switch on only in reverse gear" runtime-check.log; then
+            echo "Reverse lamp visual setup did not initialize."
+            exit 1
+          fi
           if ! grep -F "Drift yaw recovery test passed: handbrake rear-grip loss allows rotation and restored grip progressively settles yaw" runtime-check.log; then
             echo "Drift yaw recovery validation failed."
             exit 1
