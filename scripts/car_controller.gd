@@ -255,6 +255,12 @@ func _load_imported_vehicle() -> void:
 	if imported_vehicle == null:
 		push_warning("Imported vehicle root is not Node3D; using the built-in fallback car.")
 		return
+	imported_vehicle.name = "CC0_Realistic_Vehicle"
+	# Put the model in the scene before reading global transforms for its wheel hubs.
+	# Source model faces +X; the game road direction is -Z.
+	imported_vehicle.rotation.y = PI / 2.0
+	imported_vehicle.position.y = 0.21
+	visual_root.add_child(imported_vehicle)
 	imported_wheel_nodes.clear()
 	imported_front_wheels.clear()
 	imported_wheel_spin_pivots.clear()
@@ -264,11 +270,6 @@ func _load_imported_vehicle() -> void:
 	for fallback_part in visual_root.get_children():
 		if fallback_part is VisualInstance3D:
 			(fallback_part as VisualInstance3D).visible = false
-	imported_vehicle.name = "CC0_Realistic_Vehicle"
-	# Source model faces +X; the game road direction is -Z.
-	imported_vehicle.rotation.y = PI / 2.0
-	imported_vehicle.position.y = 0.21
-	visual_root.add_child(imported_vehicle)
 	print("Loaded CC0 vehicle model: ", MODEL_PATH, " | hub-centered wheel rigs: ", imported_wheel_spin_pivots.size(), " | steerable front hubs: ", imported_front_steer_pivots.size())
 
 func _build_imported_wheel_rigs(root: Node3D) -> void:
