@@ -141,9 +141,15 @@ func _build_real_city_assets() -> void:
 		"res://assets/city/middle_eastern_town_building.glb",
 		"res://assets/city/glass_office_building.glb",
 		"res://assets/city/apartment_tower_block.glb",
-		"res://assets/city/car_dealership_showroom.glb"
+		"res://assets/city/car_dealership_showroom.glb",
+		"res://assets/city/egyptian_apartment_building.glb",
+		"res://assets/city/middle_eastern_bazaar_street.glb",
+		"res://assets/city/modern_apartment_building.glb",
+		"res://assets/city/modern_commercial_building.glb",
+		"res://assets/city/concrete_parking_garage.glb",
+		"res://assets/city/convenience_store_building.glb"
 	]
-	var model_scales: Array[float] = [8.0, 13.0, 12.0, 10.0]
+	var model_scales: Array[float] = [8.0, 13.0, 12.0, 10.0, 8.0, 7.0, 10.0, 10.0, 12.0, 10.0]
 	var block_index := 0
 	for block_x in [-120, -40, 40, 120]:
 		for block_z in [-120, -40, 40, 120]:
