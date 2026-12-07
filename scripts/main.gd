@@ -138,6 +138,10 @@ func _build_real_city_assets() -> void:
 	var block_index := 0
 	for block_x in [-120, -40, 40, 120]:
 		for block_z in [-120, -40, 40, 120]:
+			# Keep the four central blocks clear for the downtown tower cluster.
+			if abs(block_x) == 40 and abs(block_z) == 40:
+				block_index += 1
+				continue
 			var first_index := (block_index * 3) % model_paths.size()
 			var second_index := (block_index * 3 + 1) % model_paths.size()
 			_spawn_city_model(model_paths[first_index], Vector3(float(block_x) - 16.0, 0.0, float(block_z)), model_scales[first_index], float((block_index % 4) * 0.5))
