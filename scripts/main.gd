@@ -125,6 +125,6 @@ func _make_touch_button(layer: CanvasLayer, caption: String, offset: Vector2, si
 	button.position = offset
 	button.add_theme_font_size_override("font_size", 22)
 	button.modulate = Color(1, 1, 1, 0.88)
-	button.button_down.connect(func(): car.set_control(action, true))
-	button.button_up.connect(func(): car.set_control(action, false))
+	button.button_down.connect(func(): car.call("set_control", action, true))
+	button.button_up.connect(func(): car.call("set_control", action, false))
 	layer.add_child(button)
