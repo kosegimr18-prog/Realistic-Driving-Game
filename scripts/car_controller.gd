@@ -45,6 +45,8 @@ var suspension_front_axles: Array[bool] = []
 var suspension_side_signs: Array[float] = []
 var suspension_contact_diagnostic_logged := false
 var vehicle_damage := 0.0
+var fuel_liters := 55.0
+const FUEL_CAPACITY := 55.0
 var collision_damage_cooldown := 0.0
 var last_collision_impact := 0.0
 
@@ -56,6 +58,7 @@ func _ready() -> void:
 	print("Wheel kinematics: per-wheel rotational speed includes cornering yaw velocity")
 	print("Steering geometry: Ackermann inner and outer front wheel angles")
 	print("Chassis response: suspension-driven body heave, pitch and roll")
+	print("Fuel simulation: 55L tank, throttle and speed-based consumption, engine cutoff when empty")
 	_validate_ackermann_geometry()
 
 func _exit_tree() -> void:
@@ -94,8 +97,11 @@ func _physics_process(delta: float) -> void:
 	var engine_health_factor := 1.0 - damage_ratio * 0.62
 	var brake_health_factor := 1.0 - damage_ratio * 0.42
 	var tyre_health_factor := 1.0 - damage_ratio * 0.38
-	if forward_input > 0.0:
+	if forward_input > 0.0 and fuel_liters > 0.0:
 		speed = move_toward(speed, max_speed * engine_health_factor * forward_input, acceleration * engine_health_factor * delta)
+		fuel_liters = maxf(0.0, fuel_liters - (0.00022 + absf(speed) * 0.000035) * forward_input * delta)
+	elif forward_input > 0.0 and fuel_liters <= 0.0:
+		speed = move_toward(speed, 0.0, 4.5 * delta)
 	elif forward_input < 0.0:
 		if speed > 0.8:
 			speed = move_toward(speed, 0.0, braking * brake_health_factor * delta)
