@@ -52,6 +52,7 @@ func _ready() -> void:
 	print("Vehicle suspension dynamics: terrain contact, spring-damper travel and acceleration load transfer")
 	print("Wheel kinematics: per-wheel rotational speed includes cornering yaw velocity")
 	print("Steering geometry: Ackermann inner and outer front wheel angles")
+	print("Chassis response: suspension-driven body heave, pitch and roll")
 	_validate_ackermann_geometry()
 
 func _exit_tree() -> void:
@@ -156,6 +157,29 @@ func _physics_process(delta: float) -> void:
 	var lateral_acceleration: float = speed * yaw_rate
 	var actual_slip_angle: float = atan2(actual_local_velocity.x, maxf(absf(actual_local_velocity.z), 2.0))
 	var target_roll: float = clampf(-lateral_acceleration * (0.008 if not handbrake else 0.010) - actual_slip_angle * 0.018, -0.055, 0.055)
+	# Feed the four independent suspension travels back into the visible chassis pose.
+	# A compressed front axle lowers the nose; left/right compression adds body roll.
+	if suspension_offsets.size() == 4 and suspension_front_axles.size() == 4 and suspension_side_signs.size() == 4:
+		var front_travel := 0.0
+		var rear_travel := 0.0
+		var left_travel := 0.0
+		var right_travel := 0.0
+		var total_travel := 0.0
+		for suspension_index in range(4):
+			var travel: float = suspension_offsets[suspension_index]
+			total_travel += travel
+			if suspension_front_axles[suspension_index]:
+				front_travel += travel * 0.5
+			else:
+				rear_travel += travel * 0.5
+			if suspension_side_signs[suspension_index] < 0.0:
+				left_travel += travel * 0.5
+			else:
+				right_travel += travel * 0.5
+		target_pitch = clampf(target_pitch - (front_travel - rear_travel) * 0.16, -0.065, 0.065)
+		target_roll = clampf(target_roll + (left_travel - right_travel) * 0.14, -0.075, 0.075)
+		var target_heave := clampf(-total_travel * 0.045, -0.025, 0.025)
+		visual_root.position.y = lerpf(visual_root.position.y, target_heave, 1.0 - exp(-5.5 * delta))
 	var body_response: float = 1.0 - exp(-4.5 * delta)
 	visual_root.rotation.x = lerpf(visual_root.rotation.x, target_pitch, body_response)
 	visual_root.rotation.z = lerpf(visual_root.rotation.z, target_roll, body_response)
