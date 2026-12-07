@@ -14,6 +14,9 @@ var brake_pressed := false
 var left_pressed := false
 var right_pressed := false
 var visual_root: Node3D
+var wheel_nodes: Array[MeshInstance3D] = []
+var front_wheels: Array[MeshInstance3D] = []
+var visual_steer := 0.0
 
 func _ready() -> void:
 	_build_vehicle()
@@ -52,6 +55,12 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	if is_on_floor():
 		velocity.y = 0.0
+	visual_steer = move_toward(visual_steer, steer_input, delta * 5.0)
+	visual_root.rotation.z = lerp(visual_root.rotation.z, -visual_steer * 0.055, 1.0 - exp(-5.0 * delta))
+	for wheel in wheel_nodes:
+		wheel.rotate_x(-speed * delta / 0.38)
+	for wheel in front_wheels:
+		wheel.rotation.y = -visual_steer * 0.32
 
 func _build_vehicle() -> void:
 	var collider := CollisionShape3D.new()
@@ -100,6 +109,9 @@ func _build_vehicle() -> void:
 			rubber.albedo_color = Color(0.018, 0.018, 0.02)
 			wheel.material_override = rubber
 			visual_root.add_child(wheel)
+			wheel_nodes.append(wheel)
+			if is_equal_approx(z, -1.3):
+				front_wheels.append(wheel)
 
 	for x in [-0.62, 0.62]:
 		var lamp := MeshInstance3D.new()
