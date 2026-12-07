@@ -60,7 +60,7 @@ func _ready() -> void:
 	print("Wheel kinematics: per-wheel rotational speed includes cornering yaw velocity")
 	print("Steering geometry: Ackermann inner and outer front wheel angles")
 	print("Chassis response: suspension-driven body heave, pitch and roll")
-	print("Fuel simulation: 55L tank, throttle and speed-based consumption, engine cutoff when empty")
+	print("Fuel simulation: 55L tank, distance-based 11-18L/100km use, idle burn and empty-tank cutoff")
 	_validate_ackermann_geometry()
 
 func _exit_tree() -> void:
@@ -107,10 +107,22 @@ func _physics_process(delta: float) -> void:
 	elif forward_input < 0.0:
 		if speed > 0.8:
 			speed = move_toward(speed, 0.0, braking * brake_health_factor * delta)
-		else:
+		elif fuel_liters > 0.0:
 			speed = move_toward(speed, -reverse_speed * abs(forward_input), acceleration * 0.55 * delta)
+		else:
+			speed = move_toward(speed, 0.0, 4.5 * delta)
 	else:
 		speed = move_toward(speed, 0.0, (2.2 if handbrake else 3.2) * delta)
+
+	# Approximate road-car fuel economy by distance travelled, with extra load under throttle.
+	var engine_load := maxf(forward_input, 0.0)
+	if speed < -0.5:
+		engine_load = maxf(engine_load, absf(forward_input))
+	var fuel_speed_ratio := clampf(absf(speed) / maxf(max_speed, 1.0), 0.0, 1.0)
+	var litres_per_meter := lerpf(0.00011, 0.00018, fuel_speed_ratio)
+	var load_multiplier := lerpf(0.65, 1.25, clampf(engine_load, 0.0, 1.0))
+	var fuel_used := (0.00018 + absf(speed) * litres_per_meter * load_multiplier) * delta
+	fuel_liters = maxf(0.0, fuel_liters - fuel_used)
 
 	var speed_ratio := clampf(abs(speed) / max_speed, 0.0, 1.0)
 	var steering_factor := lerpf(1.0, high_speed_steering_scale, speed_ratio)
