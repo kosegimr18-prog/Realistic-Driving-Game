@@ -135,6 +135,10 @@ jobs:
             echo "The imported vehicle wheel or cockpit steering pivots were not built correctly."
             exit 1
           fi
+          if ! grep -F "Independent suspension raycasts: 4 | spring-damper wheel mounts: 4" runtime-check.log; then
+            echo "The four independent spring-damper wheel suspensions did not initialize."
+            exit 1
+          fi
           if ! grep -F "Loaded CC0 city models: 30" runtime-check.log; then
             echo "The expected CC0 city models did not all load in the main scene."
             exit 1
