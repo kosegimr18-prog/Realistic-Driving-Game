@@ -10,6 +10,7 @@ var speed_label: Label
 var traffic_cars: Array[Node3D] = []
 var traffic_speeds: Array[float] = []
 var city_model_count := 0
+var traffic_model_count := 0
 var city_model_scenes: Dictionary = {}
 var asphalt_material: StandardMaterial3D
 
@@ -291,6 +292,7 @@ func _build_traffic() -> void:
 				imported_traffic.position.y = 0.21
 				_disable_city_collisions(imported_traffic)
 				vehicle.add_child(imported_traffic)
+				traffic_model_count += 1
 		if vehicle.get_child_count() == 0:
 			var body := MeshInstance3D.new()
 			var body_mesh := BoxMesh.new()
@@ -359,6 +361,7 @@ func _build_traffic() -> void:
 		traffic_cars.append(vehicle)
 		var traffic_speed: float = 8.0 + float(i % 3) * 2.2
 		traffic_speeds.append(traffic_speed if oncoming else -traffic_speed * 0.72)
+	print("Loaded detailed CC0 traffic vehicles: ", traffic_model_count, " / ", traffic_cars.size())
 
 func _update_traffic(delta: float) -> void:
 	if not is_instance_valid(car):
