@@ -72,6 +72,13 @@ func _build_vehicle() -> void:
 
 	visual_root = Node3D.new()
 	add_child(visual_root)
+	_add_vehicle_detail(Vector3(1.92, 0.18, 0.16), Vector3(0, 0.57, -2.02), Color(0.12, 0.13, 0.15), 0.7)
+	_add_vehicle_detail(Vector3(1.92, 0.18, 0.16), Vector3(0, 0.57, 2.02), Color(0.12, 0.13, 0.15), 0.7)
+	_add_vehicle_detail(Vector3(0.72, 0.24, 0.06), Vector3(0, 0.82, -2.055), Color(0.055, 0.06, 0.07), 0.35)
+	_add_vehicle_detail(Vector3(0.28, 0.2, 0.08), Vector3(-0.69, 0.98, 2.04), Color(0.72, 0.025, 0.018), 0.1)
+	_add_vehicle_detail(Vector3(0.28, 0.2, 0.08), Vector3(0.69, 0.98, 2.04), Color(0.72, 0.025, 0.018), 0.1)
+	_add_vehicle_detail(Vector3(0.22, 0.16, 0.38), Vector3(-0.98, 1.34, -0.72), Color(0.035, 0.045, 0.055), 0.25)
+	_add_vehicle_detail(Vector3(0.22, 0.16, 0.38), Vector3(0.98, 1.34, -0.72), Color(0.035, 0.045, 0.055), 0.25)
 	var body := MeshInstance3D.new()
 	var body_mesh := BoxMesh.new()
 	body_mesh.size = Vector3(1.9, 0.65, 4.0)
@@ -133,3 +140,16 @@ func set_control(action: String, pressed: bool) -> void:
 		"brake": brake_pressed = pressed
 		"steer_left": left_pressed = pressed
 		"steer_right": right_pressed = pressed
+
+func _add_vehicle_detail(size: Vector3, pos: Vector3, color: Color, metallic_value: float) -> void:
+	var detail := MeshInstance3D.new()
+	var detail_mesh := BoxMesh.new()
+	detail_mesh.size = size
+	detail.mesh = detail_mesh
+	detail.position = pos
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.metallic = metallic_value
+	material.roughness = 0.3
+	detail.material_override = material
+	visual_root.add_child(detail)
