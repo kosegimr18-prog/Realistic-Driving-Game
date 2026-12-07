@@ -207,6 +207,10 @@ jobs:
             echo "Fuel station interaction did not initialize."
             exit 1
           fi
+          if ! grep -F "Vehicle customization applied: metallic body paint and matching rim finish" runtime-check.log; then
+            echo "Garage customization did not initialize."
+            exit 1
+          fi
           if ! grep -F "Mission and economy system: rotating delivery destinations, cash rewards, paid repairs and fuel" runtime-check.log; then
             echo "Mission and economy system did not initialize."
             exit 1
