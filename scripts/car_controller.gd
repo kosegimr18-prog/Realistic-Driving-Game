@@ -26,6 +26,9 @@ var engine_audio: AudioStreamPlayer3D
 var engine_rpm := 900.0
 var imported_wheel_nodes: Array[MeshInstance3D] = []
 var imported_front_wheels: Array[MeshInstance3D] = []
+var imported_wheel_spin_pivots: Array[Node3D] = []
+var imported_front_steer_pivots: Array[Node3D] = []
+var imported_steering_pivot: Node3D
 
 func _ready() -> void:
 	_build_vehicle()
@@ -36,6 +39,9 @@ func _exit_tree() -> void:
 		engine_audio.stream = null
 	imported_wheel_nodes.clear()
 	imported_front_wheels.clear()
+	imported_wheel_spin_pivots.clear()
+	imported_front_steer_pivots.clear()
+	imported_steering_pivot = null
 	wheel_nodes.clear()
 	front_wheels.clear()	
 
@@ -102,10 +108,13 @@ func _physics_process(delta: float) -> void:
 		wheel.rotate_x(-speed * delta / 0.38)
 	for wheel in front_wheels:
 		wheel.rotation.y = -visual_steer * 0.32
-	for wheel in imported_wheel_nodes:
-		wheel.rotate_object_local(Vector3(0.0, 0.0, 1.0), -speed * delta / 0.36)
-	for wheel in imported_front_wheels:
-		wheel.rotate_y(-visual_steer * 0.32)
+	# Each imported wheel assembly now rotates around a pivot at the hub, not each mesh's origin.
+	for wheel_pivot in imported_wheel_spin_pivots:
+		wheel_pivot.rotate_object_local(Vector3(0.0, 0.0, 1.0), -speed * delta / 0.405)
+	for steer_pivot in imported_front_steer_pivots:
+		steer_pivot.rotation.y = -visual_steer * 0.38
+	if is_instance_valid(imported_steering_pivot):
+		imported_steering_pivot.rotation.z = visual_steer * 0.58
 
 func _build_vehicle() -> void:
 	var collider := CollisionShape3D.new()
@@ -219,29 +228,67 @@ func _load_imported_vehicle() -> void:
 		return
 	imported_wheel_nodes.clear()
 	imported_front_wheels.clear()
-	_collect_imported_wheels(imported_vehicle)
+	imported_wheel_spin_pivots.clear()
+	imported_front_steer_pivots.clear()
+	_build_imported_wheel_rigs(imported_vehicle)
+	_build_imported_steering_rig(imported_vehicle)
 	for fallback_part in visual_root.get_children():
 		if fallback_part is VisualInstance3D:
-			if fallback_part in wheel_nodes and imported_wheel_nodes.is_empty():
-				(fallback_part as VisualInstance3D).visible = true
-			else:
-				(fallback_part as VisualInstance3D).visible = false
+			(fallback_part as VisualInstance3D).visible = false
 	imported_vehicle.name = "CC0_Realistic_Vehicle"
 	# Source model faces +X; the game road direction is -Z.
 	imported_vehicle.rotation.y = PI / 2.0
 	imported_vehicle.position.y = 0.21
 	visual_root.add_child(imported_vehicle)
-	print("Loaded CC0 vehicle model: ", MODEL_PATH, " | animated wheel meshes: ", imported_wheel_nodes.size())
+	print("Loaded CC0 vehicle model: ", MODEL_PATH, " | hub-centered wheel rigs: ", imported_wheel_spin_pivots.size(), " | steerable front hubs: ", imported_front_steer_pivots.size())
 
-func _collect_imported_wheels(root: Node) -> void:
+func _build_imported_wheel_rigs(root: Node3D) -> void:
+	for axle_name in ["Front_Left", "Front_Right", "Rear_Left", "Rear_Right"]:
+		var tire := root.find_child(axle_name + "_Tire", true, false) as MeshInstance3D
+		if tire == null:
+			push_warning("Missing wheel hub reference: " + axle_name + "_Tire")
+			continue
+		var wheel_parts: Array[MeshInstance3D] = []
+		_collect_named_wheel_parts(root, axle_name + "_", wheel_parts)
+		var steer_pivot := Node3D.new()
+		steer_pivot.name = axle_name + "_Steering_Pivot"
+		root.add_child(steer_pivot)
+		steer_pivot.global_transform = Transform3D(root.global_transform.basis, tire.global_position)
+		var spin_pivot := Node3D.new()
+		spin_pivot.name = axle_name + "_Hub_Spin_Pivot"
+		steer_pivot.add_child(spin_pivot)
+		for part in wheel_parts:
+			part.reparent(spin_pivot, true)
+			imported_wheel_nodes.append(part)
+		imported_wheel_spin_pivots.append(spin_pivot)
+		if axle_name.begins_with("Front"):
+			imported_front_steer_pivots.append(steer_pivot)
+
+func _collect_named_wheel_parts(root: Node, prefix: String, result: Array[MeshInstance3D]) -> void:
 	for child in root.get_children():
-		var node_name := child.name.to_lower()
-		if child is MeshInstance3D and ("wheel" in node_name or "tire" in node_name or "tyre" in node_name):
-			var wheel_mesh := child as MeshInstance3D
-			imported_wheel_nodes.append(wheel_mesh)
-			if "front" in node_name or "fl" in node_name or "fr" in node_name:
-				imported_front_wheels.append(wheel_mesh)
-		_collect_imported_wheels(child)
+		if child is MeshInstance3D and child.name.begins_with(prefix):
+			result.append(child as MeshInstance3D)
+		_collect_named_wheel_parts(child, prefix, result)
+
+func _build_imported_steering_rig(root: Node3D) -> void:
+	var wheel := root.find_child("Steering_Wheel", true, false) as MeshInstance3D
+	if wheel == null:
+		push_warning("Imported cockpit steering wheel was not found.")
+		return
+	var steering_parts: Array[MeshInstance3D] = []
+	_collect_steering_parts(root, steering_parts)
+	imported_steering_pivot = Node3D.new()
+	imported_steering_pivot.name = "Cockpit_Steering_Pivot"
+	root.add_child(imported_steering_pivot)
+	imported_steering_pivot.global_transform = Transform3D(root.global_transform.basis, wheel.global_position)
+	for part in steering_parts:
+		part.reparent(imported_steering_pivot, true)
+
+func _collect_steering_parts(root: Node, result: Array[MeshInstance3D]) -> void:
+	for child in root.get_children():
+		if child is MeshInstance3D and (child.name == "Steering_Wheel" or child.name == "Wheel_Hub" or child.name.begins_with("Wheel_Spoke_")):
+			result.append(child as MeshInstance3D)
+		_collect_steering_parts(child, result)
 
 func _build_cockpit() -> void:
 	# Dark cabin surfaces and restrained emissive details make the interior camera useful.
