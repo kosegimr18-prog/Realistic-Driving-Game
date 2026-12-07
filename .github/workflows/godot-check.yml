@@ -164,6 +164,14 @@ jobs:
             echo "Forward/reverse per-wheel rotation and cornering speed validation failed."
             exit 1
           fi
+          if ! grep -F "Suspension anti-roll test passed: paired wheel travel is balanced and resists body roll" runtime-check.log; then
+            echo "Paired suspension anti-roll validation failed."
+            exit 1
+          fi
+          if ! grep -F "Suspension anti-roll response: axle-coupled spring travel reduces left/right body roll" runtime-check.log; then
+            echo "Axle-coupled suspension anti-roll system did not initialize."
+            exit 1
+          fi
           if ! grep -F "Steering response test passed: gradual input ramp and controlled return to center" runtime-check.log; then
             echo "Rate-limited steering response validation did not pass."
             exit 1
