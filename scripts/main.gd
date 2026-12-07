@@ -761,6 +761,7 @@ func _build_urban_lots() -> void:
 		Color(0.29, 0.305, 0.31)
 	]
 	var parking_marks: Array[Transform3D] = []
+	var wheel_stop_marks: Array[Transform3D] = []
 	var curb_marks: Array[Transform3D] = []
 	var lot_index := 0
 	for block_x in [-120, -40, 40, 120]:
@@ -771,15 +772,19 @@ func _build_urban_lots() -> void:
 			for side in [-1, 1]:
 				curb_marks.append(Transform3D(Basis(), Vector3(float(block_x) + float(side) * 31.5, 0.075, float(block_z))))
 				curb_marks.append(Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(float(block_x), 0.075, float(block_z) + float(side) * 31.5)))
-			# Mark a small parking court in alternating blocks, rather than filling every plot with props.
+			# Six alternating blocks contain five clearly delineated parking bays each.
 			if lot_index % 3 == 0:
 				for bay in range(5):
 					var bay_x := float(block_x) - 20.0 + float(bay) * 10.0
-					parking_marks.append(Transform3D(Basis(), Vector3(bay_x, 0.055, float(block_z) + 25.0)))
-					parking_marks.append(Transform3D(Basis(), Vector3(bay_x, 0.055, float(block_z) + 14.0)))
+					parking_marks.append(Transform3D(Basis(), Vector3(bay_x - 4.7, 0.055, float(block_z) + 19.5)))
+					parking_marks.append(Transform3D(Basis(), Vector3(bay_x + 4.7, 0.055, float(block_z) + 19.5)))
+					parking_marks.append(Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(bay_x, 0.055, float(block_z) + 14.8)))
+					wheel_stop_marks.append(Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(bay_x, 0.13, float(block_z) + 14.0)))
 			lot_index += 1
 	_add_box_multimesh("Urban_Lot_Curb_Details", Vector3(0.16, 0.035, 63.0), Color(0.53, 0.54, 0.53), curb_marks)
-	_add_box_multimesh("Urban_Parking_Bay_Marks", Vector3(0.12, 0.025, 10.0), Color(0.78, 0.79, 0.76), parking_marks)
+	_add_box_multimesh("Urban_Parking_Bay_Marks", Vector3(0.12, 0.025, 9.4), Color(0.84, 0.85, 0.82), parking_marks)
+	_add_box_multimesh("Urban_Parking_Wheel_Stops", Vector3(1.75, 0.22, 0.32), Color(0.63, 0.64, 0.62), wheel_stop_marks)
+	print("Urban parking courts: 30 marked bays with divider lines, end stops and wheel-stop blocks")
 
 func _build_real_city_assets() -> void:
 	# Imported CC0 buildings replace the placeholder box towers.
