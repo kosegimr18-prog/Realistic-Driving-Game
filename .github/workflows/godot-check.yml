@@ -216,7 +216,7 @@ jobs:
             echo "The detailed boulevard bus shelters were not created."
             exit 1
           fi
-          if ! grep -F "Roadside realism: 24 directional signboards and" runtime-check.log; then
+          if ! grep -F "Roadside realism: 24 directional signboards, 24 readable direction labels and" runtime-check.log; then
             echo "Roadside wayfinding signs and reflective lane studs were not created."
             exit 1
           fi
