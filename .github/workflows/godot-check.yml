@@ -180,6 +180,10 @@ jobs:
             echo "Engine RPM and reverse audio validation failed."
             exit 1
           fi
+          if ! grep -F "Speed camera FOV test passed: rear chase view widens progressively with speed and stays capped at 82 degrees" runtime-check.log; then
+            echo "Speed-responsive chase camera validation failed."
+            exit 1
+          fi
           if ! grep -F "Reverse lamp logic test passed: rear white lights activate only in reverse" runtime-check.log; then
             echo "Reverse lamp state validation failed."
             exit 1
