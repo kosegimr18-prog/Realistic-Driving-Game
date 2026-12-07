@@ -9,4 +9,15 @@
 - Build integration: GitHub Actions downloads this exact pinned file into `assets/vehicles/` before Godot imports and exports the project.
 - Orientation note: the source vehicle faces +X; the game aligns it to its road-forward axis (-Z).
 
-The binary is fetched during CI rather than committed to this repository. If you open the project outside CI without the asset, the built-in fallback vehicle remains available.
+## Recorded Ferrari 250 GTO engine sound
+
+- Source page: https://commons.wikimedia.org/wiki/File:Ferrari_250_GTO,_Engine_Sound.ogg
+- Direct file: https://upload.wikimedia.org/wikipedia/commons/8/8a/Ferrari_250_GTO%2C_Engine_Sound.ogg
+- File: `assets/audio/ferrari_250_gto_engine.ogg`
+- Creator: Provo rossi (self-published work on Wikimedia Commons).
+- License: Creative Commons Attribution 4.0 International (CC BY 4.0).
+- Required credit: "Ferrari 250 GTO, Engine Sound" by Provo rossi, licensed under CC BY 4.0.
+- Changes: used as an in-game looping engine layer; playback pitch and volume are adjusted according to vehicle speed and throttle.
+- Build integration: GitHub Actions downloads the original OGG file into `assets/audio/` before Godot imports and exports the project.
+
+The binary assets are fetched during CI rather than committed to this repository. If you open the project outside CI without downloading these assets, the built-in fallback car remains available and the game runs without the recorded engine audio.
