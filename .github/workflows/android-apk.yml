@@ -148,7 +148,7 @@ jobs:
             exit 1
           fi
           grep -F "Loaded CC0 engine loop layers: 6" runtime-check.log
-          grep -F "hub-centered wheel rigs: 4 | steerable front hubs: 2" runtime-check.log
+          grep -F "hub-centered wheel rigs: 4 | steerable front hubs: 2 | cockpit steering wheel: true" runtime-check.log
           grep -F "Loaded CC0 city models: 30" runtime-check.log
 
       - name: Export debug APK
