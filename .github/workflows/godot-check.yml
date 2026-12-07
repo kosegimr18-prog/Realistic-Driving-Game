@@ -168,6 +168,10 @@ jobs:
             echo "Reverse-turn inner/outer wheel speed differential validation failed."
             exit 1
           fi
+          if ! grep -F "Combined tyre grip test passed: acceleration/braking demand progressively shares the tyre friction budget" runtime-check.log; then
+            echo "Combined longitudinal/lateral tyre grip validation failed."
+            exit 1
+          fi
           if ! grep -F "Suspension anti-roll test passed: paired wheel travel is balanced and resists body roll" runtime-check.log; then
             echo "Paired suspension anti-roll validation failed."
             exit 1
