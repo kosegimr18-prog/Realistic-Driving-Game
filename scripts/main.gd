@@ -94,6 +94,7 @@ func _ready() -> void:
 	_validate_chase_look_ahead()
 	_validate_camera_rotation_smoothing()
 	_validate_camera_obstruction_distance()
+	print("Chase camera collision avoidance: ray query shortens the camera arm before nearby geometry")
 	_apply_graphics_quality()
 	print("Weather system: selectable sunny, cloudy, rain, fog and storm presets")
 	print("Graphics settings: four runtime quality presets with shadow, fog and particle scaling")
