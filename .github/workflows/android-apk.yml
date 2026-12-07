@@ -197,6 +197,8 @@ jobs:
           grep -F "Weather system: GPU rain particles and wet-road grip response" runtime-check.log
           grep -F "Vehicle damage system: impact-based condition, reduced engine power, braking and tyre grip" runtime-check.log
           grep -F "Repair service: dealership proximity check, stationary-only repair and full condition restore" runtime-check.log
+          grep -F "Fuel simulation: 55L tank, throttle and speed-based consumption, engine cutoff when empty" runtime-check.log
+          grep -F "Fuel station service: nearby stationary refuelling with 55L tank restoration" runtime-check.log
 
       - name: Export debug APK
         run: |
