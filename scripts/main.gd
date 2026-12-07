@@ -23,9 +23,9 @@ func _process(delta: float) -> void:
 	_update_traffic(delta)
 	if is_instance_valid(car) and is_instance_valid(camera):
 		if camera_mode == 1:
-			var cockpit_target := car.global_transform * Vector3(0.0, 1.58, -0.15)
+			var cockpit_target := car.global_transform * Vector3(0.0, 1.28, 0.18)
 			camera.global_position = camera.global_position.lerp(cockpit_target, 1.0 - exp(-12.0 * delta))
-			var look_target := car.global_position + car.global_transform.basis * Vector3(0.0, 1.35, -18.0)
+			var look_target := car.global_position + car.global_transform.basis * Vector3(0.0, 1.18, -32.0)
 			camera.look_at(look_target, Vector3.UP)
 		elif camera_mode == 2:
 			var hood_target := car.global_transform * Vector3(0.0, 1.72, -1.48)
@@ -83,14 +83,63 @@ func _build_environment() -> void:
 		_make_box(Vector3(0, 0.045, z), Vector3(0.16, 0.025, 4.0), Color(0.95, 0.88, 0.55), false)
 	_build_street_props()
 	_build_city_details()
-	for i in range(52):
-		var z := -245.0 + float(i) * 9.5
-		for side in [-1, 1]:
-			var height := 5.0 + float((i * 7 + side * 3) % 8)
-			var width := 5.0 + float((i * 3) % 4)
-			var building_color := Color(0.34 + float(i % 4) * 0.07, 0.36, 0.4 + float(i % 3) * 0.06)
-			_make_box(Vector3(side * (12.0 + width * 0.5), height * 0.5, z), Vector3(width, height, 6.5), building_color, true)
+	_build_city_grid()
 
+
+func _build_city_grid() -> void:
+	# A connected street grid replaces the original single straight test road.
+	var crosswalks: Array[Transform3D] = []
+	var lane_marks: Array[Transform3D] = []
+	for road_z in [-160, -80, 0, 80, 160]:
+		_make_box(Vector3(0, 0.012, float(road_z)), Vector3(500, 0.14, 10.5), Color(0.105, 0.112, 0.125), false)
+		_make_box(Vector3(0, 0.105, float(road_z) - 6.7), Vector3(500, 0.22, 2.6), Color(0.38, 0.39, 0.38), false)
+		_make_box(Vector3(0, 0.105, float(road_z) + 6.7), Vector3(500, 0.22, 2.6), Color(0.38, 0.39, 0.38), false)
+		for x in range(-240, 245, 12):
+			lane_marks.append(Transform3D(Basis(), Vector3(float(x), 0.095, float(road_z))))
+		for stripe in range(10):
+			crosswalks.append(Transform3D(Basis(), Vector3(-5.2 + float(stripe) * 1.15, 0.11, float(road_z) + 7.8)))
+	for road_x in [-160, -80, 80, 160]:
+		_make_box(Vector3(float(road_x), 0.014, 0), Vector3(10.5, 0.14, 500), Color(0.105, 0.112, 0.125), false)
+		_make_box(Vector3(float(road_x) - 6.7, 0.105, 0), Vector3(2.6, 0.22, 500), Color(0.38, 0.39, 0.38), false)
+		_make_box(Vector3(float(road_x) + 6.7, 0.105, 0), Vector3(2.6, 0.22, 500), Color(0.38, 0.39, 0.38), false)
+		for z in range(-240, 245, 12):
+			lane_marks.append(Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(float(road_x), 0.095, float(z))))
+	_add_box_multimesh("Grid_Road_Dashes", Vector3(3.8, 0.025, 0.16), Color(0.9, 0.84, 0.62), lane_marks)
+	_add_box_multimesh("Grid_Crosswalk_Stripes", Vector3(0.62, 0.028, 3.4), Color(0.88, 0.88, 0.84), crosswalks)
+
+	var front_windows: Array[Transform3D] = []
+	var side_windows: Array[Transform3D] = []
+	var building_index := 0
+	for block_x in [-120, -40, 40, 120]:
+		for block_z in [-120, -40, 40, 120]:
+			for slot in range(2):
+				building_index += 1
+				var width := 13.0 + float((building_index * 7) % 8)
+				var depth := 14.0 + float((building_index * 5) % 9)
+				var floors := 2 + (building_index * 3) % 8
+				var height := 3.2 * float(floors) + 1.0
+				var offset_x := -17.0 if slot == 0 else 17.0
+				var offset_z := 0.0 if slot == 0 else 13.0
+				var center := Vector3(float(block_x) + offset_x, 0.0, float(block_z) + offset_z)
+				var hue := float((building_index * 13) % 19) / 100.0
+				var facade := Color(0.34 + hue, 0.35 + hue * 0.6, 0.39 + hue * 0.4)
+				_make_box(center + Vector3(0, height * 0.5, 0), Vector3(width, height, depth), facade, true)
+				_make_box(center + Vector3(0, 0.32, 0), Vector3(width + 0.5, 0.64, depth + 0.5), Color(0.22, 0.23, 0.24), false)
+				_make_box(center + Vector3(0, height + 0.22, 0), Vector3(width + 0.65, 0.38, depth + 0.65), Color(0.22, 0.24, 0.26), false)
+				# Set-back rooftop penthouse and corner piers break up the plain block silhouettes.
+				if floors >= 5:
+					_make_box(center + Vector3(0, height + 1.05, 0), Vector3(width * 0.52, 1.65, depth * 0.55), Color(0.25, 0.27, 0.3), false)
+				for floor_index in range(1, floors):
+					var window_y := float(floor_index) * 3.2
+					for bay in range(2):
+						var window_x := center.x + (-width * 0.27 if bay == 0 else width * 0.27)
+						front_windows.append(Transform3D(Basis(), Vector3(window_x, window_y, center.z - depth * 0.505)))
+						front_windows.append(Transform3D(Basis(), Vector3(window_x, window_y, center.z + depth * 0.505)))
+						var window_z := center.z + (-depth * 0.25 if bay == 0 else depth * 0.25)
+						side_windows.append(Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(center.x - width * 0.505, window_y, window_z)))
+						side_windows.append(Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(center.x + width * 0.505, window_y, window_z)))
+	_add_box_multimesh("Grid_Front_Facade_Windows", Vector3(2.1, 1.45, 0.09), Color(0.12, 0.22, 0.29), front_windows)
+	_add_box_multimesh("Grid_Side_Facade_Windows", Vector3(0.09, 1.45, 2.1), Color(0.12, 0.22, 0.29), side_windows)
 
 func _build_city_details() -> void:
 	# Repeated city details use MultiMesh to keep draw calls low on Android.
@@ -308,6 +357,7 @@ func _build_camera() -> void:
 	camera = Camera3D.new()
 	camera.current = true
 	camera.fov = 72.0
+	camera.near = 0.05
 	add_child(camera)
 	camera.global_position = car.global_position + camera_offset
 	camera.look_at(car.global_position, Vector3.UP)
@@ -347,7 +397,9 @@ func _make_touch_button(layer: CanvasLayer, caption: String, offset: Vector2, si
 	button.anchor_bottom = 1.0
 	button.position = offset
 	button.add_theme_font_size_override("font_size", 22)
-	button.modulate = Color(1, 1, 1, 0.88)
+	button.modulate = Color(1, 1, 1, 0.96)
+	button.focus_mode = Control.FOCUS_NONE
+	button.mouse_filter = Control.MOUSE_FILTER_STOP
 	button.button_down.connect(func(): car.call("set_control", action, true))
 	button.button_up.connect(func(): car.call("set_control", action, false))
 	layer.add_child(button)
@@ -355,6 +407,6 @@ func _make_touch_button(layer: CanvasLayer, caption: String, offset: Vector2, si
 func _toggle_camera() -> void:
 	camera_mode = (camera_mode + 1) % 3
 	if is_instance_valid(camera):
-		camera.fov = 82.0 if camera_mode == 1 else 74.0 if camera_mode == 2 else 72.0
+		camera.fov = 88.0 if camera_mode == 1 else 78.0 if camera_mode == 2 else 72.0
 	if is_instance_valid(camera_button):
 		camera_button.text = ["CAM: REAR", "CAM: COCKPIT", "CAM: HOOD"][camera_mode]
