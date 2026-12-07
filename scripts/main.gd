@@ -305,7 +305,7 @@ func _build_traffic_signals() -> void:
 		_add_traffic_signal_head(position, true)
 	for position in ew_positions:
 		_add_traffic_signal_head(position, false)
-	_update_traffic_signal_lamps()
+	_update_traffic_signals(0.0)
 
 func _add_traffic_signal_head(base_position: Vector3, controls_north_south: bool) -> void:
 	var pole := MeshInstance3D.new()
