@@ -67,6 +67,7 @@ func _ready() -> void:
 	_validate_steering_response()
 	_validate_wheel_kinematics()
 	_validate_combined_tyre_grip()
+	_validate_fuel_consumption()
 	_validate_drift_yaw_recovery()
 	_validate_anti_roll_response()
 	print("Steering response: rate-limited steering input with smooth return to center")
@@ -111,7 +112,6 @@ func _physics_process(delta: float) -> void:
 	var tyre_health_factor := 1.0 - damage_ratio * 0.38
 	if forward_input > 0.0 and fuel_liters > 0.0:
 		speed = move_toward(speed, max_speed * engine_health_factor * forward_input, acceleration * engine_health_factor * delta)
-		fuel_liters = maxf(0.0, fuel_liters - (0.00022 + absf(speed) * 0.000035) * forward_input * delta)
 	elif forward_input > 0.0 and fuel_liters <= 0.0:
 		speed = move_toward(speed, 0.0, 4.5 * delta)
 	elif forward_input < 0.0:
@@ -125,15 +125,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		speed = move_toward(speed, 0.0, (2.2 if handbrake else 3.2) * delta)
 
-	# Approximate road-car fuel economy by distance travelled, with extra load under throttle.
-	var engine_load := maxf(forward_input, 0.0)
-	if speed < -0.5:
-		engine_load = maxf(engine_load, absf(forward_input))
-	var fuel_speed_ratio := clampf(absf(speed) / maxf(max_speed, 1.0), 0.0, 1.0)
-	var litres_per_meter := lerpf(0.00011, 0.00018, fuel_speed_ratio)
-	var load_multiplier := lerpf(0.65, 1.25, clampf(engine_load, 0.0, 1.0))
-	var fuel_used := (0.00018 + absf(speed) * litres_per_meter * load_multiplier) * delta
-	fuel_liters = maxf(0.0, fuel_liters - fuel_used)
+	# Apply fuel use once per physics tick from distance, engine load and idle consumption.
+	fuel_liters = maxf(0.0, fuel_liters - _calculate_fuel_consumption(speed, forward_input, delta))
 
 	var speed_ratio := clampf(abs(speed) / max_speed, 0.0, 1.0)
 	var steering_factor := lerpf(1.0, high_speed_steering_scale, speed_ratio)
@@ -294,6 +287,16 @@ func _physics_process(delta: float) -> void:
 func _calculate_individual_wheel_speed(longitudinal_speed: float, yaw_rate: float, lateral_offset: float) -> float:
 	return longitudinal_speed + yaw_rate * lateral_offset
 
+func _calculate_fuel_consumption(speed_value: float, throttle_input: float, delta: float) -> float:
+	var engine_load := maxf(throttle_input, 0.0)
+	if speed_value < -0.5:
+		engine_load = maxf(engine_load, absf(throttle_input))
+	var fuel_speed_ratio := clampf(absf(speed_value) / maxf(max_speed, 1.0), 0.0, 1.0)
+	var litres_per_meter := lerpf(0.00011, 0.00018, fuel_speed_ratio)
+	var load_multiplier := lerpf(0.65, 1.25, clampf(engine_load, 0.0, 1.0))
+	return (0.00018 + absf(speed_value) * litres_per_meter * load_multiplier) * maxf(delta, 0.0)
+
+
 func _calculate_lateral_grip_limit(mu: float, normal_load: float, longitudinal_acceleration: float) -> float:
 	var safe_mu := maxf(mu, 0.05)
 	var longitudinal_utilization := clampf(absf(longitudinal_acceleration) / (safe_mu * 9.81), 0.0, 0.95)
@@ -319,6 +322,17 @@ func _validate_drift_yaw_recovery() -> void:
 	else:
 		print("Drift yaw recovery test passed: handbrake rear-grip loss allows rotation and restored grip progressively settles yaw")
 		print("Slip-aware drift recovery test passed: returning rear grip adds smooth yaw damping while lateral slide remains")
+
+func _validate_fuel_consumption() -> void:
+	var idle_use := _calculate_fuel_consumption(0.0, 0.0, 1.0)
+	var cruise_use := _calculate_fuel_consumption(20.0, 0.0, 1.0)
+	var throttle_use := _calculate_fuel_consumption(20.0, 1.0, 1.0)
+	var reverse_use := _calculate_fuel_consumption(-8.0, -1.0, 1.0)
+	var valid := idle_use > 0.0 and cruise_use > idle_use and throttle_use > cruise_use and reverse_use > idle_use
+	if not valid:
+		push_error("Fuel consumption test failed: idle, cruise, throttle and reverse use must be calculated consistently")
+	else:
+		print("Fuel consumption test passed: one centralized distance/load calculation covers idle, forward and reverse driving")
 
 func _validate_combined_tyre_grip() -> void:
 	const TEST_MU := 1.0
