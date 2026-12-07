@@ -95,6 +95,7 @@ func _ready() -> void:
 	_validate_camera_rotation_smoothing()
 	_validate_camera_obstruction_distance()
 	_validate_camera_obstruction_response()
+	_validate_visibility_range_configuration()
 	print("Chase camera collision avoidance: ray query shortens the camera arm before nearby geometry")
 	print("Chase camera obstruction response: snap inward immediately and ease outward after clearance")
 	_apply_graphics_quality()
@@ -893,6 +894,7 @@ func _build_parked_vehicles() -> void:
 						imported_vehicle.rotation.y = 0.0
 						imported_vehicle.scale = Vector3.ONE * 2.35
 						_disable_city_collisions(imported_vehicle)
+						_configure_visibility_range(imported_vehicle, 180.0, 30.0)
 						vehicle_root.add_child(imported_vehicle)
 						add_child(vehicle_root)
 						parked_count += 1
@@ -932,6 +934,7 @@ func _build_real_city_assets() -> void:
 		_spawn_city_model("res://assets/city/glass_skyscraper_tower.glb", tower_position, 18.0, 0.0)
 	_spawn_city_model("res://assets/city/modern_gas_station.glb", Vector3(200.0, 0.0, 0.0), 10.0, 0.0)
 	_spawn_city_model("res://assets/city/car_dealership_showroom.glb", Vector3(-200.0, 0.0, 0.0), 10.0, PI)
+	print("City asset visibility: imported building meshes fade out beyond 360m with a 45m transition")
 	print("Loaded CC0 city models: ", city_model_count)
 
 func _spawn_city_model(model_path: String, world_position: Vector3, model_scale: float, yaw: float) -> void:
@@ -955,6 +958,7 @@ func _spawn_city_model(model_path: String, world_position: Vector3, model_scale:
 	model_instance.rotation.y = yaw
 	# Decorative city assets must never import hidden fence/wall colliders onto a driveable road.
 	_disable_city_collisions(model_instance)
+	_configure_visibility_range(model_instance, 360.0, 45.0)
 	add_child(model_instance)
 	city_model_count += 1
 
@@ -1080,6 +1084,34 @@ func _update_pedestrians(delta: float) -> void:
 		pedestrian_right_legs[i].rotation.x = -swing
 		pedestrian_left_arms[i].rotation.x = -swing * 0.72
 		pedestrian_right_arms[i].rotation.x = swing * 0.72
+
+
+func _configure_visibility_range(root: Node, end_distance: float, fade_margin: float) -> int:
+	var configured_count := 0
+	for child in root.get_children():
+		if child is GeometryInstance3D:
+			var visual := child as GeometryInstance3D
+			visual.visibility_range_end = maxf(end_distance, 1.0)
+			visual.visibility_range_end_margin = clampf(fade_margin, 0.0, visual.visibility_range_end * 0.25)
+			visual.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			configured_count += 1
+		configured_count += _configure_visibility_range(child, end_distance, fade_margin)
+	return configured_count
+
+
+func _validate_visibility_range_configuration() -> void:
+	var test_root := Node3D.new()
+	var test_mesh := MeshInstance3D.new()
+	test_root.add_child(test_mesh)
+	var configured_count := _configure_visibility_range(test_root, 120.0, 20.0)
+	var valid := configured_count == 1 and is_equal_approx(test_mesh.visibility_range_end, 120.0) and is_equal_approx(test_mesh.visibility_range_end_margin, 20.0) and test_mesh.visibility_range_fade_mode == GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	test_root.free()
+	if not valid:
+		push_error("Visibility range test failed: distant imported meshes must receive a valid fade range")
+	else:
+		print("Visibility range test passed: distant imported meshes fade out with a controlled transition")
+
+
 
 func _build_traffic_signals() -> void:
 	# Four corner-mounted signal heads control the central north-south avenue.
@@ -1237,6 +1269,7 @@ func _build_traffic() -> void:
 				imported_traffic.scale = Vector3.ONE * 2.35 if not traffic_scenes.is_empty() else Vector3.ONE
 				imported_traffic.position.y = 0.12 if not traffic_scenes.is_empty() else 0.21
 				_disable_city_collisions(imported_traffic)
+				_configure_visibility_range(imported_traffic, 240.0, 35.0)
 				vehicle.add_child(imported_traffic)
 				traffic_model_count += 1
 		if vehicle.get_child_count() == 0:
