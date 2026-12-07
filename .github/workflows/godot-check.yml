@@ -228,9 +228,16 @@ jobs:
             echo "The detailed boulevard bus shelters were not created."
             exit 1
           fi
-          if ! grep -F "Roadside realism: 24 directional signboards, 24 readable direction labels and" runtime-check.log
-          grep -F "Commercial street frontage: 12 storefronts with glazed entrances, awnings, illuminated shop signs and named businesses" runtime-check.log; then
+          if ! grep -F "Roadside realism: 24 directional signboards, 24 readable direction labels and" runtime-check.log; then
             echo "Roadside wayfinding signs and reflective lane studs were not created."
+            exit 1
+          fi
+          if ! grep -F "Commercial street frontage: 12 storefronts with glazed entrances, awnings, illuminated shop signs and named businesses" runtime-check.log; then
+            echo "Commercial street shopfronts were not created."
+            exit 1
+          fi
+          if ! grep -F "Urban parking courts: 30 marked bays with divider lines, end stops and wheel-stop blocks" runtime-check.log; then
+            echo "The marked urban parking courts were not created."
             exit 1
           fi
           if ! grep -F "Vehicle damage system: impact-based condition, reduced engine power, braking and tyre grip" runtime-check.log; then
