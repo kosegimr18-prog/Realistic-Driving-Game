@@ -11,6 +11,7 @@ var traffic_cars: Array[Node3D] = []
 var traffic_speeds: Array[float] = []
 var city_model_count := 0
 var city_model_scenes: Dictionary = {}
+var asphalt_material: StandardMaterial3D
 
 func _exit_tree() -> void:
 	# City GLBs are loaded without the global resource cache; release our scene refs on exit.
@@ -29,10 +30,11 @@ func _process(delta: float) -> void:
 	_update_traffic(delta)
 	if is_instance_valid(car) and is_instance_valid(camera):
 		if camera_mode == 1:
-			var cockpit_target := car.global_transform * Vector3(0.0, 1.28, 0.18)
-			camera.global_position = camera.global_position.lerp(cockpit_target, 1.0 - exp(-12.0 * delta))
-			var look_target := car.global_position + car.global_transform.basis * Vector3(0.0, 1.18, -32.0)
-			camera.look_at(look_target, Vector3.UP)
+			# Driver eye point sits behind the steering wheel and above the dashboard.
+			var cockpit_eye := car.global_transform * Vector3(0.34, 1.58, 0.48)
+			camera.global_position = camera.global_position.lerp(cockpit_eye, 1.0 - exp(-14.0 * delta))
+			var cockpit_look := car.global_transform * Vector3(0.12, 1.38, -28.0)
+			camera.look_at(cockpit_look, Vector3.UP)
 		elif camera_mode == 2:
 			var hood_target := car.global_transform * Vector3(0.0, 1.72, -1.48)
 			camera.global_position = camera.global_position.lerp(hood_target, 1.0 - exp(-12.0 * delta))
@@ -79,10 +81,12 @@ func _build_environment() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -28, 0)
 	sun.light_energy = 1.15
+	sun.shadow_enabled = true
 	add_child(sun)
 
+	asphalt_material = _create_asphalt_material()
 	_make_box(Vector3(0, -0.35, 0), Vector3(520, 0.5, 520), Color(0.18, 0.38, 0.19), true)
-	_make_box(Vector3(0, -0.02, 0), Vector3(12, 0.12, 500), Color(0.12, 0.13, 0.15), true)
+	_make_box(Vector3(0, -0.02, 0), Vector3(12, 0.12, 500), Color(0.12, 0.13, 0.15), false, asphalt_material)
 	for side in [-1, 1]:
 		_make_box(Vector3(side * 6.35, 0.03, 0), Vector3(0.22, 0.08, 500), Color(0.92, 0.9, 0.75), false)
 	for z in range(-245, 250, 10):
@@ -113,7 +117,7 @@ func _build_city_grid() -> void:
 	var crosswalks: Array[Transform3D] = []
 	var lane_marks: Array[Transform3D] = []
 	for road_z in [-160, -80, 0, 80, 160]:
-		_make_box(Vector3(0, 0.012, float(road_z)), Vector3(500, 0.14, 10.5), Color(0.105, 0.112, 0.125), false)
+		_make_box(Vector3(0, 0.012, float(road_z)), Vector3(500, 0.14, 10.5), Color(0.105, 0.112, 0.125), false, asphalt_material)
 		_make_box(Vector3(0, 0.105, float(road_z) - 6.7), Vector3(500, 0.22, 2.6), Color(0.38, 0.39, 0.38), false)
 		_make_box(Vector3(0, 0.105, float(road_z) + 6.7), Vector3(500, 0.22, 2.6), Color(0.38, 0.39, 0.38), false)
 		for x in range(-240, 245, 12):
@@ -121,7 +125,7 @@ func _build_city_grid() -> void:
 		for stripe in range(10):
 			crosswalks.append(Transform3D(Basis(), Vector3(-5.2 + float(stripe) * 1.15, 0.11, float(road_z) + 7.8)))
 	for road_x in [-160, -80, 80, 160]:
-		_make_box(Vector3(float(road_x), 0.014, 0), Vector3(10.5, 0.14, 500), Color(0.105, 0.112, 0.125), false)
+		_make_box(Vector3(float(road_x), 0.014, 0), Vector3(10.5, 0.14, 500), Color(0.105, 0.112, 0.125), false, asphalt_material)
 		_make_box(Vector3(float(road_x) - 6.7, 0.105, 0), Vector3(2.6, 0.22, 500), Color(0.38, 0.39, 0.38), false)
 		_make_box(Vector3(float(road_x) + 6.7, 0.105, 0), Vector3(2.6, 0.22, 500), Color(0.38, 0.39, 0.38), false)
 		for z in range(-240, 245, 12):
@@ -258,7 +262,10 @@ func _build_traffic() -> void:
 			lamp.position = Vector3(x, 0.82, front_z)
 			lamp.material_override = headlights
 			vehicle.add_child(lamp)
-		var traffic_body := StaticBody3D.new()
+		# Traffic remains visible and can be sensed, but never forms an invisible road-blocking wall.
+		var traffic_body := Area3D.new()
+		traffic_body.collision_layer = 2
+		traffic_body.collision_mask = 1
 		var traffic_collision := CollisionShape3D.new()
 		var traffic_shape := BoxShape3D.new()
 		traffic_shape.size = Vector3(1.85, 1.0, 4.0)
@@ -318,15 +325,36 @@ func _build_street_props() -> void:
 			crown.material_override = leaves
 			add_child(crown)
 
-func _make_box(pos: Vector3, size: Vector3, color: Color, solid: bool) -> void:
+func _create_asphalt_material() -> StandardMaterial3D:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	noise.frequency = 0.045
+	noise.fractal_octaves = 3
+	var noise_texture := NoiseTexture2D.new()
+	noise_texture.width = 512
+	noise_texture.height = 512
+	noise_texture.seamless = true
+	noise_texture.noise = noise
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.24, 0.245, 0.25)
+	material.albedo_texture = noise_texture
+	material.roughness = 0.94
+	material.metallic = 0.015
+	material.uv1_scale = Vector3(5.0, 5.0, 5.0)
+	return material
+
+func _make_box(pos: Vector3, size: Vector3, color: Color, solid: bool, override_material: Material = null) -> void:
 	var mesh_instance := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = size
 	mesh_instance.mesh = mesh
 	mesh_instance.position = pos
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mesh_instance.material_override = mat
+	if override_material != null:
+		mesh_instance.material_override = override_material
+	else:
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = color
+		mesh_instance.material_override = mat
 	add_child(mesh_instance)
 	if solid:
 		var body := StaticBody3D.new()
@@ -410,6 +438,6 @@ func _make_touch_button(layer: CanvasLayer, caption: String, offset: Vector2, si
 func _toggle_camera() -> void:
 	camera_mode = (camera_mode + 1) % 3
 	if is_instance_valid(camera):
-		camera.fov = 88.0 if camera_mode == 1 else 78.0 if camera_mode == 2 else 72.0
+		camera.fov = 76.0 if camera_mode == 1 else 78.0 if camera_mode == 2 else 72.0
 	if is_instance_valid(camera_button):
 		camera_button.text = ["CAM: REAR", "CAM: COCKPIT", "CAM: HOOD"][camera_mode]
