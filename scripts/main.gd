@@ -9,6 +9,7 @@ var camera_button: Button
 var speed_label: Label
 var traffic_cars: Array[Node3D] = []
 var traffic_speeds: Array[float] = []
+var traffic_current_speeds: Array[float] = []
 var city_model_count := 0
 var traffic_model_count := 0
 var city_model_scenes: Dictionary = {}
@@ -472,12 +473,16 @@ func _build_traffic() -> void:
 		traffic_body.add_child(traffic_collision)
 		vehicle.add_child(traffic_body)
 		var oncoming: bool = i % 2 == 0
-		vehicle.position = Vector3(-3.0 if oncoming else 3.0, 0.0, -55.0 - float(i) * 48.0)
+		# Opposing lanes approach the junction from opposite ends of the avenue.
+		var start_z: float = -55.0 - float(i) * 48.0 if oncoming else 55.0 + float(i) * 48.0
+		vehicle.position = Vector3(-3.0 if oncoming else 3.0, 0.0, start_z)
 		vehicle.rotation.y = PI if oncoming else 0.0
 		add_child(vehicle)
 		traffic_cars.append(vehicle)
 		var traffic_speed: float = 8.0 + float(i % 3) * 2.2
-		traffic_speeds.append(traffic_speed if oncoming else -traffic_speed * 0.72)
+		var signed_speed: float = traffic_speed if oncoming else -traffic_speed * 0.72
+		traffic_speeds.append(signed_speed)
+		traffic_current_speeds.append(signed_speed)
 	print("Loaded detailed CC0 traffic vehicles: ", traffic_model_count, " / ", traffic_cars.size())
 
 func _update_traffic(delta: float) -> void:
@@ -485,18 +490,38 @@ func _update_traffic(delta: float) -> void:
 		return
 	for i in range(traffic_cars.size()):
 		var vehicle := traffic_cars[i]
-		var next_z: float = vehicle.position.z + traffic_speeds[i] * delta
-		# Stop at the approach line on red or amber, then resume smoothly on green.
+		var base_speed: float = traffic_speeds[i]
+		var target_speed: float = base_speed
+		var stop_line: float = -8.0 if base_speed > 0.0 else 8.0
 		if not traffic_ns_green:
-			if traffic_speeds[i] > 0.0 and vehicle.position.z <= -8.0 and next_z > -8.0:
-				next_z = -8.0
-			elif traffic_speeds[i] < 0.0 and vehicle.position.z >= 8.0 and next_z < 8.0:
-				next_z = 8.0
+			var stopping_distance: float = stop_line - vehicle.position.z if base_speed > 0.0 else vehicle.position.z - stop_line
+			if stopping_distance <= 0.0:
+				vehicle.position.z = stop_line
+				target_speed = 0.0
+			else:
+				# Gradual braking follows a stopping-distance curve instead of snapping to a halt.
+				var safe_speed: float = sqrt(2.0 * 7.0 * stopping_distance)
+				var limited_speed: float = min(absf(base_speed), safe_speed)
+				target_speed = limited_speed if base_speed > 0.0 else -limited_speed
+		var rate: float = 7.5 if absf(target_speed) < absf(traffic_current_speeds[i]) else 3.2
+		traffic_current_speeds[i] = move_toward(traffic_current_speeds[i], target_speed, rate * delta)
+		var previous_z: float = vehicle.position.z
+		var next_z: float = previous_z + traffic_current_speeds[i] * delta
+		# Never cross a red-light stop line, even on a long frame.
+		if not traffic_ns_green:
+			if base_speed > 0.0 and previous_z <= stop_line and next_z > stop_line:
+				next_z = stop_line
+				traffic_current_speeds[i] = 0.0
+			elif base_speed < 0.0 and previous_z >= stop_line and next_z < stop_line:
+				next_z = stop_line
+				traffic_current_speeds[i] = 0.0
 		vehicle.position.z = next_z
-		if traffic_speeds[i] > 0.0 and vehicle.position.z > car.global_position.z + 40.0:
+		if base_speed > 0.0 and vehicle.position.z > car.global_position.z + 40.0:
 			vehicle.position.z = car.global_position.z - randf_range(180.0, 300.0)
-		elif traffic_speeds[i] < 0.0 and vehicle.position.z < car.global_position.z - 300.0:
+			traffic_current_speeds[i] = base_speed
+		elif base_speed < 0.0 and vehicle.position.z < car.global_position.z - 300.0:
 			vehicle.position.z = car.global_position.z + randf_range(55.0, 150.0)
+			traffic_current_speeds[i] = base_speed
 
 func _build_street_props() -> void:
 	# Instanced geometry keeps repeated city props light enough for Android.
