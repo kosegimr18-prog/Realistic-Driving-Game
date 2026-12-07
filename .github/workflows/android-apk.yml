@@ -239,6 +239,14 @@ jobs:
             echo "City building distance fading did not initialize."
             exit 1
           fi
+          if ! grep -F "Overpass geometry test passed: 6.2m deck clearance and matched ascending/descending approach grades" runtime-check.log; then
+            echo "Elevated bypass geometry validation failed."
+            exit 1
+          fi
+          if ! grep -F "Elevated bypass: two-lane overpass, 6.2m clearance, sloped approaches, concrete parapets and paired support piers" runtime-check.log; then
+            echo "Elevated bypass scene did not initialize."
+            exit 1
+          fi
           if ! grep -F "Reverse lamp logic test passed: rear white lights activate only in reverse" runtime-check.log; then
             echo "Reverse lamp state validation failed."
             exit 1
