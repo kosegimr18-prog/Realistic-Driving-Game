@@ -179,3 +179,7 @@ jobs:
             echo "The four traffic signal heads were not created."
             exit 1
           fi
+          if ! grep -F "Animated sidewalk pedestrians: 8" runtime-check.log; then
+            echo "The eight animated sidewalk pedestrians were not created."
+            exit 1
+          fi
