@@ -22,6 +22,7 @@ var cockpit_wheel_fallback_root: Node3D
 var wheel_nodes: Array[MeshInstance3D] = []
 var front_wheels: Array[MeshInstance3D] = []
 var visual_steer := 0.0
+var previous_speed := 0.0
 var steering_wheel_visual: MeshInstance3D
 var brake_lamp_materials: Array[StandardMaterial3D] = []
 var engine_audio: AudioStreamPlayer3D
@@ -78,10 +79,13 @@ func _physics_process(delta: float) -> void:
 
 	var speed_ratio := clampf(abs(speed) / max_speed, 0.0, 1.0)
 	var steering_factor := lerpf(1.0, high_speed_steering_scale, speed_ratio)
-	# Steering authority builds smoothly with speed, but remains available while crawling.
-	var steering_authority := clampf(abs(speed) / 5.0, 0.22, 1.0)
+	# Bicycle-model steering: road-wheel angle and yaw rate scale with speed and wheelbase.
+	# Reverse motion naturally reverses the yaw direction without a separate steering hack.
+	var wheelbase: float = 2.65
+	var road_wheel_angle: float = steer_input * 0.35 * steering_factor
+	var yaw_rate: float = clampf((speed / wheelbase) * tan(road_wheel_angle), -1.25, 1.25)
 	if abs(speed) > 0.08 and abs(steer_input) > 0.01:
-		rotate_y(steer_input * steering_speed * steering_factor * steering_authority * delta * sign(speed))
+		rotate_y(yaw_rate * delta)
 
 	# Resolve motion in the car's local frame so lateral tyre grip is controllable.
 	var local_velocity := global_transform.basis.inverse() * velocity
@@ -98,9 +102,17 @@ func _physics_process(delta: float) -> void:
 	# Keep the speed readout tied to actual post-collision motion.
 	var actual_local_velocity := global_transform.basis.inverse() * velocity
 	speed = -actual_local_velocity.z
+	var longitudinal_acceleration: float = (speed - previous_speed) / maxf(delta, 0.001)
+	previous_speed = speed
 	visual_steer = move_toward(visual_steer, steer_input, delta * 5.0)
-	visual_root.rotation.z = lerp(visual_root.rotation.z, -visual_steer * (0.075 if handbrake else 0.045), 1.0 - exp(-5.0 * delta))
-	var wheel_steering_angle: float = visual_steer * lerpf(0.48, 0.14, speed_ratio)
+	# Subtle chassis pitch and roll react to acceleration, braking and cornering.
+	var target_pitch: float = clampf(-longitudinal_acceleration * 0.0018, -0.035, 0.045)
+	var lateral_acceleration: float = speed * yaw_rate
+	var target_roll: float = clampf(-lateral_acceleration * (0.008 if not handbrake else 0.010), -0.055, 0.055)
+	var body_response: float = 1.0 - exp(-4.5 * delta)
+	visual_root.rotation.x = lerpf(visual_root.rotation.x, target_pitch, body_response)
+	visual_root.rotation.z = lerpf(visual_root.rotation.z, target_roll, body_response)
+	var wheel_steering_angle: float = visual_steer * 0.35 * steering_factor
 	if is_instance_valid(steering_wheel_visual):
 		steering_wheel_visual.rotation.z = visual_steer * 1.9
 	for lamp_material in brake_lamp_materials:
