@@ -37,6 +37,19 @@ jobs:
           test -s assets/audio/ferrari_250_gto_engine.ogg
           echo "Downloaded recorded engine sound ($(du -h assets/audio/ferrari_250_gto_engine.ogg | cut -f1))"
 
+      - name: Download CC0 engine RPM loop layers
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p assets/audio/engine_loops
+          for i in 0 1 2 3 4 5; do
+            curl -fL --retry 3 --retry-delay 2 \
+              "https://opengameart.org/sites/default/files/loop_${i}.wav" \
+              -o "assets/audio/engine_loops/loop_${i}.wav"
+            test -s "assets/audio/engine_loops/loop_${i}.wav"
+            file "assets/audio/engine_loops/loop_${i}.wav"
+          done
+
       - name: Download CC0 realistic city models
         shell: bash
         run: |
