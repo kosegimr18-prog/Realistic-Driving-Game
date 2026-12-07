@@ -43,9 +43,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p assets/textures
-          curl -fL --retry 3 --retry-delay 2 "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/asphalt_02/asphalt_02_diff_4k.jpg" -o assets/textures/asphalt_02_albedo.jpg
-          curl -fL --retry 3 --retry-delay 2 "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/asphalt_02/asphalt_02_nor_gl_4k.jpg" -o assets/textures/asphalt_02_normal.jpg
-          curl -fL --retry 3 --retry-delay 2 "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/asphalt_02/asphalt_02_rough_4k.jpg" -o assets/textures/asphalt_02_roughness.jpg
+          curl -fL --retry 3 --retry-delay 2 "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_02/asphalt_02_diff_2k.jpg" -o assets/textures/asphalt_02_albedo.jpg
+          curl -fL --retry 3 --retry-delay 2 "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_02/asphalt_02_nor_gl_2k.jpg" -o assets/textures/asphalt_02_normal.jpg
+          curl -fL --retry 3 --retry-delay 2 "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_02/asphalt_02_rough_2k.jpg" -o assets/textures/asphalt_02_roughness.jpg
           for texture in assets/textures/*.jpg; do test -s "$texture"; done
           du -h assets/textures/*.jpg
 
