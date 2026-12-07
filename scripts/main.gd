@@ -122,8 +122,8 @@ func _process(delta: float) -> void:
 		if is_instance_valid(rain_particles):
 			rain_particles.global_position = car.global_position + Vector3(0.0, 11.0, 0.0)
 		if car.get("grip") != null:
-			car.set("grip", 8.5 if not weather_is_raining else 6.2)
-			car.set("handbrake_grip", 1.8 if not weather_is_raining else 1.35)
+			car.set("grip", 8.5 if not weather_is_raining else 5.9 if weather_mode == 4 else 6.2)
+			car.set("handbrake_grip", 1.8 if not weather_is_raining else 1.25 if weather_mode == 4 else 1.35)
 		if camera_mode == 1:
 			# Driver eye point sits behind the steering wheel and above the dashboard.
 			var cockpit_eye := car.global_transform * Vector3(0.34, 1.58, 0.48)
@@ -277,7 +277,8 @@ func _apply_weather_mode() -> void:
 	weather_is_raining = weather_mode == 2 or weather_mode == 4
 	if is_instance_valid(rain_particles):
 		rain_particles.emitting = weather_is_raining
-		rain_particles.amount = 1500 if weather_mode == 4 else 900
+		var quality_particle_count: int = [250, 550, 900, 1500][quality_level]
+		rain_particles.amount = int(float(quality_particle_count) * (1.5 if weather_mode == 4 else 1.0))
 	if is_instance_valid(rain_material):
 		rain_material.initial_velocity_min = 22.0 if weather_mode == 4 else 18.0
 		rain_material.initial_velocity_max = 31.0 if weather_mode == 4 else 25.0
@@ -342,7 +343,7 @@ func _apply_graphics_quality() -> void:
 	if is_instance_valid(rain_particles):
 		rain_particles.amount = [250, 550, 900, 1500][quality_level] if weather_is_raining else [250, 550, 900, 1500][quality_level]
 	if is_instance_valid(environment_resource):
-		environment_resource.fog_enabled = quality_level >= 1
+		environment_resource.fog_enabled = true
 		if quality_level == 0:
 			environment_resource.glow_enabled = false
 			environment_resource.ssao_enabled = false
