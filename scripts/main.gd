@@ -15,6 +15,11 @@ var city_model_count := 0
 var traffic_model_count := 0
 var city_model_scenes: Dictionary = {}
 var asphalt_material: StandardMaterial3D
+var environment_resource: Environment
+var sky_material_resource: ProceduralSkyMaterial
+var sun_light: DirectionalLight3D
+var day_cycle_seconds := 0.0
+const DAY_CYCLE_DURATION := 720.0
 var traffic_signal_clock := 0.0
 var traffic_ns_green := true
 var traffic_ew_green := false
@@ -49,6 +54,7 @@ func _ready() -> void:
 	_build_hud()
 
 func _process(delta: float) -> void:
+	_update_day_night_cycle(delta)
 	_update_traffic_signals(delta)
 	_update_pedestrians(delta)
 	_update_traffic(delta)
@@ -94,9 +100,11 @@ func _add_key(action: String, keycode: Key) -> void:
 func _build_environment() -> void:
 	var world_env := WorldEnvironment.new()
 	var env := Environment.new()
+	environment_resource = env
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_material := ProceduralSkyMaterial.new()
+	sky_material_resource = sky_material
 	sky_material.sky_top_color = Color(0.16, 0.31, 0.49)
 	sky_material.sky_horizon_color = Color(0.67, 0.76, 0.82)
 	sky_material.ground_bottom_color = Color(0.19, 0.21, 0.22)
@@ -118,6 +126,7 @@ func _build_environment() -> void:
 	add_child(world_env)
 
 	var sun := DirectionalLight3D.new()
+	sun_light = sun
 	sun.rotation_degrees = Vector3(-42, -32, 0)
 	sun.light_color = Color(1.0, 0.94, 0.82)
 	sun.light_energy = 1.25
@@ -140,6 +149,30 @@ func _build_environment() -> void:
 	_build_city_details()
 	_build_city_grid()
 
+
+func _update_day_night_cycle(delta: float) -> void:
+	if not is_instance_valid(environment_resource) or not is_instance_valid(sky_material_resource) or not is_instance_valid(sun_light):
+		return
+	day_cycle_seconds = fposmod(day_cycle_seconds + delta, DAY_CYCLE_DURATION)
+	var phase := day_cycle_seconds / DAY_CYCLE_DURATION
+	# One complete 12-minute in-game day: midnight -> dawn -> noon -> dusk.
+	var sun_height := sin((phase - 0.25) * TAU)
+	var daylight := clampf((sun_height + 0.12) / 0.62, 0.0, 1.0)
+	var horizon_warmth := clampf(1.0 - absf(sun_height) * 2.4, 0.0, 1.0) * daylight
+	var night_top := Color(0.012, 0.022, 0.055)
+	var day_top := Color(0.16, 0.31, 0.49)
+	var night_horizon := Color(0.025, 0.045, 0.085)
+	var day_horizon := Color(0.67, 0.76, 0.82)
+	var dawn_horizon := Color(0.94, 0.43, 0.22)
+	sky_material_resource.sky_top_color = night_top.lerp(day_top, daylight)
+	sky_material_resource.sky_horizon_color = night_horizon.lerp(day_horizon, daylight).lerp(dawn_horizon, horizon_warmth * 0.62)
+	sky_material_resource.ground_bottom_color = Color(0.012, 0.016, 0.024).lerp(Color(0.19, 0.21, 0.22), daylight)
+	sky_material_resource.ground_horizon_color = Color(0.025, 0.035, 0.05).lerp(Color(0.48, 0.51, 0.5), daylight)
+	environment_resource.ambient_light_energy = lerpf(0.16, 0.72, daylight)
+	environment_resource.fog_light_color = Color(0.035, 0.05, 0.085).lerp(Color(0.62, 0.69, 0.73), daylight)
+	sun_light.light_energy = lerpf(0.015, 1.25, daylight)
+	sun_light.light_color = Color(0.43, 0.52, 0.78).lerp(Color(1.0, 0.94, 0.82), daylight).lerp(Color(1.0, 0.48, 0.24), horizon_warmth * 0.55)
+	sun_light.rotation_degrees = Vector3(-10.0 - sun_height * 65.0, -32.0, 0.0)
 
 func _build_city_details() -> void:
 	# Sidewalks and pedestrian markings around the main avenue.
