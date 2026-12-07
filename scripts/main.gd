@@ -92,6 +92,7 @@ func _ready() -> void:
 	_validate_headlight_activation()
 	_validate_speed_camera_fov()
 	_validate_chase_look_ahead()
+	_validate_camera_rotation_smoothing()
 	_apply_graphics_quality()
 	print("Weather system: selectable sunny, cloudy, rain, fog and storm presets")
 	print("Graphics settings: four runtime quality presets with shadow, fog and particle scaling")
@@ -138,19 +139,19 @@ func _process(delta: float) -> void:
 			var cockpit_eye := car.global_transform * Vector3(0.34, 1.58, 0.48)
 			camera.global_position = camera.global_position.lerp(cockpit_eye, 1.0 - exp(-14.0 * delta))
 			var cockpit_look := car.global_transform * Vector3(0.12, 1.38, -28.0)
-			camera.look_at(cockpit_look, Vector3.UP)
+			_smooth_camera_look_at(cockpit_look, delta, 14.0)
 		elif camera_mode == 2:
 			var hood_target := car.global_transform * Vector3(0.0, 1.72, -1.48)
 			camera.global_position = camera.global_position.lerp(hood_target, 1.0 - exp(-12.0 * delta))
 			var hood_look := car.global_position + car.global_transform.basis * Vector3(0.0, 1.2, -24.0)
-			camera.look_at(hood_look, Vector3.UP)
+			_smooth_camera_look_at(hood_look, delta, 12.0)
 		else:
 			var target := car.global_position + car.global_transform.basis * camera_offset
 			var follow_speed: float = 4.0 + minf(abs(float(car.get("speed"))) * 0.035, 1.5)
 			camera.global_position = camera.global_position.lerp(target, 1.0 - exp(-follow_speed * delta))
 			var chase_look_ahead := _calculate_chase_look_ahead(float(car.get("speed")))
 			var chase_look_target := car.global_position + Vector3(0.0, 1.0, 0.0) + car.global_transform.basis * Vector3(0.0, 0.0, -chase_look_ahead)
-			camera.look_at(chase_look_target, Vector3.UP)
+			_smooth_camera_look_at(chase_look_target, delta, 8.0)
 		var target_fov := _calculate_speed_camera_fov(float(car.get("speed"))) if camera_mode == 0 else 72.0
 		camera.fov = lerpf(camera.fov, target_fov, 1.0 - exp(-2.8 * delta))
 		if is_instance_valid(speed_label):
@@ -1530,6 +1531,25 @@ func _validate_chase_look_ahead() -> void:
 		push_error("Chase camera look-ahead test failed: focus distance must increase smoothly with speed and remain capped")
 	else:
 		print("Chase camera look-ahead test passed: chase view focuses along forward or reverse travel direction as speed rises")
+
+func _calculate_camera_rotation_blend(delta: float, response: float) -> float:
+	return clampf(1.0 - exp(-maxf(response, 0.0) * maxf(delta, 0.0)), 0.0, 1.0)
+
+func _validate_camera_rotation_smoothing() -> void:
+	var stopped_blend := _calculate_camera_rotation_blend(0.0, 8.0)
+	var normal_blend := _calculate_camera_rotation_blend(0.016, 5.0)
+	var responsive_blend := _calculate_camera_rotation_blend(0.016, 14.0)
+	if not is_zero_approx(stopped_blend) or normal_blend <= 0.0 or responsive_blend <= normal_blend or responsive_blend >= 1.0:
+		push_error("Camera rotation smoothing test failed: orientation blend must be stable, progressive and frame-rate aware")
+	else:
+		print("Camera rotation smoothing test passed: chase, hood and cockpit views ease toward their look targets without abrupt snapping")
+
+func _smooth_camera_look_at(target_position: Vector3, delta: float, response: float) -> void:
+	if not is_instance_valid(camera):
+		return
+	var desired_transform := camera.global_transform.looking_at(target_position, Vector3.UP)
+	var blend := _calculate_camera_rotation_blend(delta, response)
+	camera.global_basis = camera.global_basis.slerp(desired_transform.basis, blend).orthonormalized()
 
 func _calculate_speed_camera_fov(speed_value: float) -> float:
 	var speed_kmh := absf(speed_value) * 3.6
