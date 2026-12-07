@@ -135,3 +135,7 @@ jobs:
             echo "The expected CC0 city models did not all load in the main scene."
             exit 1
           fi
+          if ! grep -F "Loaded detailed CC0 traffic vehicles: 6 / 6" runtime-check.log; then
+            echo "The detailed CC0 traffic vehicles did not load."
+            exit 1
+          fi
