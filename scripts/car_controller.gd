@@ -39,6 +39,7 @@ var suspension_rays: Array[RayCast3D] = []
 var suspension_rest_positions: Array[Vector3] = []
 var suspension_offsets: Array[float] = []
 var suspension_velocities: Array[float] = []
+var suspension_contact_diagnostic_logged := false
 
 func _ready() -> void:
 	_build_vehicle()
@@ -384,11 +385,13 @@ func _update_suspension(delta: float) -> void:
 	const MAX_DROOP := 0.12
 	const SPRING_RATE := 190.0
 	const DAMPING_RATE := 26.0
+	var ground_contact_count := 0
 	for i in range(suspension_rays.size()):
 		var ray := suspension_rays[i]
 		ray.force_raycast_update()
 		var target_offset := -MAX_DROOP
 		if ray.is_colliding():
+			ground_contact_count += 1
 			var hit_distance := ray.global_position.distance_to(ray.get_collision_point())
 			var measured_suspension_length := maxf(hit_distance - TYRE_RADIUS, 0.0)
 			target_offset = clampf(REST_LENGTH - measured_suspension_length, -MAX_DROOP, MAX_COMPRESSION)
@@ -397,6 +400,9 @@ func _update_suspension(delta: float) -> void:
 		suspension_velocities[i] += spring_acceleration * delta
 		suspension_offsets[i] = clampf(suspension_offsets[i] + suspension_velocities[i] * delta, -MAX_DROOP, MAX_COMPRESSION)
 		suspension_mounts[i].position = suspension_rest_positions[i] + Vector3.UP * suspension_offsets[i]
+	if not suspension_contact_diagnostic_logged:
+		print("Suspension ground contacts: ", ground_contact_count, " / ", suspension_rays.size())
+		suspension_contact_diagnostic_logged = true
 
 func _collect_named_wheel_parts(root: Node, prefix: String, result: Array[MeshInstance3D]) -> void:
 	for child in root.get_children():
