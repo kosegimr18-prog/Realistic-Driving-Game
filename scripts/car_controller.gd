@@ -294,17 +294,25 @@ func _validate_wheel_kinematics() -> void:
 	const TEST_HALF_TRACK := 0.775
 	var left_forward := _calculate_individual_wheel_speed(12.0, TEST_YAW_RATE, -TEST_HALF_TRACK)
 	var right_forward := _calculate_individual_wheel_speed(12.0, TEST_YAW_RATE, TEST_HALF_TRACK)
+	var left_forward_mirror := _calculate_individual_wheel_speed(12.0, -TEST_YAW_RATE, -TEST_HALF_TRACK)
+	var right_forward_mirror := _calculate_individual_wheel_speed(12.0, -TEST_YAW_RATE, TEST_HALF_TRACK)
 	var left_reverse := _calculate_individual_wheel_speed(-6.0, TEST_YAW_RATE, -TEST_HALF_TRACK)
 	var right_reverse := _calculate_individual_wheel_speed(-6.0, TEST_YAW_RATE, TEST_HALF_TRACK)
+	var left_reverse_mirror := _calculate_individual_wheel_speed(-6.0, -TEST_YAW_RATE, -TEST_HALF_TRACK)
+	var right_reverse_mirror := _calculate_individual_wheel_speed(-6.0, -TEST_YAW_RATE, TEST_HALF_TRACK)
 	var left_straight := _calculate_individual_wheel_speed(12.0, 0.0, -TEST_HALF_TRACK)
 	var right_straight := _calculate_individual_wheel_speed(12.0, 0.0, TEST_HALF_TRACK)
 	var forward_turn_valid := left_forward > 0.0 and right_forward > left_forward
+	var forward_mirror_valid := left_forward_mirror > right_forward_mirror
 	var reverse_direction_valid := left_reverse < 0.0 and right_reverse < 0.0
+	var reverse_turn_valid := absf(left_reverse) > absf(right_reverse)
+	var reverse_mirror_valid := absf(right_reverse_mirror) > absf(left_reverse_mirror)
 	var straight_line_valid := is_equal_approx(left_straight, right_straight)
-	if not forward_turn_valid or not reverse_direction_valid or not straight_line_valid:
-		push_error("Wheel kinematics test failed: turn speed differential or reverse wheel direction is inconsistent")
+	if not forward_turn_valid or not forward_mirror_valid or not reverse_direction_valid or not reverse_turn_valid or not reverse_mirror_valid or not straight_line_valid:
+		push_error("Wheel kinematics test failed: forward/reverse turn speed differential or wheel direction is inconsistent")
 	else:
 		print("Wheel kinematics test passed: outer wheel travels faster in a forward turn and both wheels reverse correctly")
+		print("Reverse-turn wheel differential test passed: inner/outer wheel speed magnitudes swap correctly with turn direction")
 
 
 func _calculate_anti_roll_adjustment(current_offset: float, opposite_offset: float, stiffness: float) -> float:
