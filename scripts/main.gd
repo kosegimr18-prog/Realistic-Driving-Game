@@ -10,12 +10,14 @@ var speed_label: Label
 var traffic_cars: Array[Node3D] = []
 var traffic_speeds: Array[float] = []
 var traffic_current_speeds: Array[float] = []
+var traffic_moves_x: Array[bool] = []
 var city_model_count := 0
 var traffic_model_count := 0
 var city_model_scenes: Dictionary = {}
 var asphalt_material: StandardMaterial3D
 var traffic_signal_clock := 0.0
 var traffic_ns_green := true
+var traffic_ew_green := false
 var traffic_signal_head_count := 0
 var ns_red_lamps: Array[MeshInstance3D] = []
 var ns_amber_lamps: Array[MeshInstance3D] = []
@@ -381,6 +383,7 @@ func _update_traffic_signals(delta: float) -> void:
 		ns_state = 0
 		ew_state = 1
 	traffic_ns_green = ns_state == 2
+	traffic_ew_green = ew_state == 2
 	_set_traffic_lamp_state(ns_red_lamps, ns_amber_lamps, ns_green_lamps, ns_state)
 	_set_traffic_lamp_state(ew_red_lamps, ew_amber_lamps, ew_green_lamps, ew_state)
 
@@ -397,16 +400,22 @@ func _build_traffic() -> void:
 	var paint_colors: Array[Color] = [
 		Color(0.72, 0.12, 0.08), Color(0.82, 0.82, 0.78),
 		Color(0.12, 0.22, 0.28), Color(0.72, 0.58, 0.18),
-		Color(0.16, 0.38, 0.22), Color(0.24, 0.24, 0.28)
+		Color(0.16, 0.38, 0.22), Color(0.24, 0.24, 0.28),
+		Color(0.12, 0.32, 0.62), Color(0.68, 0.68, 0.7),
+		Color(0.42, 0.18, 0.48), Color(0.78, 0.34, 0.1)
 	]
-	for i in range(6):
+	# Six vehicles use the north-south avenue; four more feed the cross street.
+	for i in range(10):
+		var is_east_west: bool = i >= 6
+		var lane_index: int = int((i - 6) / 2) if is_east_west else int(i / 2)
+		var oncoming: bool = i % 2 == 0
 		var vehicle := Node3D.new()
 		vehicle.name = "TrafficVehicle_%02d" % i
 		if traffic_scene != null:
 			var imported_traffic := traffic_scene.instantiate() as Node3D
 			if imported_traffic != null:
 				imported_traffic.name = "CC0_Traffic_Car"
-				imported_traffic.rotation.y = PI / 2.0
+				imported_traffic.rotation.y = 0.0 if is_east_west else PI / 2.0
 				imported_traffic.position.y = 0.21
 				_disable_city_collisions(imported_traffic)
 				vehicle.add_child(imported_traffic)
@@ -451,17 +460,15 @@ func _build_traffic() -> void:
 			headlights.emission_enabled = true
 			headlights.emission = Color(1.0, 0.82, 0.5)
 			headlights.emission_energy_multiplier = 0.7
-			var front_z: float = 1.92 if i % 2 == 0 else -1.92
-			for x in [-0.58, 0.58]:
+			for side in [-0.58, 0.58]:
 				var lamp := MeshInstance3D.new()
 				var lamp_mesh := BoxMesh.new()
 				lamp_mesh.size = Vector3(0.25, 0.13, 0.06)
 				lamp.mesh = lamp_mesh
-				lamp.position = Vector3(x, 0.82, front_z)
+				lamp.position = Vector3(side, 0.82, 1.92 if oncoming else -1.92)
 				lamp.material_override = headlights
 				vehicle.add_child(lamp)
 
-		# Traffic stays detectable without forming an invisible road-blocking wall.
 		var traffic_body := Area3D.new()
 		traffic_body.collision_layer = 2
 		traffic_body.collision_mask = 1
@@ -472,18 +479,23 @@ func _build_traffic() -> void:
 		traffic_collision.position.y = 0.72
 		traffic_body.add_child(traffic_collision)
 		vehicle.add_child(traffic_body)
-		var oncoming: bool = i % 2 == 0
-		# Opposing lanes approach the junction from opposite ends of the avenue.
-		var start_z: float = -55.0 - float(i) * 48.0 if oncoming else 55.0 + float(i) * 48.0
-		vehicle.position = Vector3(-3.0 if oncoming else 3.0, 0.0, start_z)
-		vehicle.rotation.y = PI if oncoming else 0.0
+
+		var signed_speed: float = (8.0 + float(i % 3) * 2.2) * (1.0 if oncoming else -0.72)
+		if is_east_west:
+			var start_x: float = -55.0 - float(lane_index) * 48.0 if oncoming else 55.0 + float(lane_index) * 48.0
+			vehicle.position = Vector3(start_x, 0.0, -3.0 if oncoming else 3.0)
+			vehicle.rotation.y = 0.0 if oncoming else PI
+		else:
+			var start_z: float = -55.0 - float(lane_index) * 48.0 if oncoming else 55.0 + float(lane_index) * 48.0
+			vehicle.position = Vector3(-3.0 if oncoming else 3.0, 0.0, start_z)
+			vehicle.rotation.y = PI if oncoming else 0.0
 		add_child(vehicle)
 		traffic_cars.append(vehicle)
-		var traffic_speed: float = 8.0 + float(i % 3) * 2.2
-		var signed_speed: float = traffic_speed if oncoming else -traffic_speed * 0.72
 		traffic_speeds.append(signed_speed)
 		traffic_current_speeds.append(signed_speed)
+		traffic_moves_x.append(is_east_west)
 	print("Loaded detailed CC0 traffic vehicles: ", traffic_model_count, " / ", traffic_cars.size())
+	print("Configured traffic routes: north-south and east-west")
 
 func _update_traffic(delta: float) -> void:
 	if not is_instance_valid(car):
@@ -491,37 +503,51 @@ func _update_traffic(delta: float) -> void:
 	for i in range(traffic_cars.size()):
 		var vehicle := traffic_cars[i]
 		var base_speed: float = traffic_speeds[i]
-		var target_speed: float = base_speed
+		var moves_x: bool = traffic_moves_x[i]
+		var current_coordinate: float = vehicle.position.x if moves_x else vehicle.position.z
+		var player_coordinate: float = car.global_position.x if moves_x else car.global_position.z
+		var signal_green: bool = traffic_ew_green if moves_x else traffic_ns_green
 		var stop_line: float = -8.0 if base_speed > 0.0 else 8.0
-		if not traffic_ns_green:
-			var has_passed_stop_line: bool = vehicle.position.z > stop_line if base_speed > 0.0 else vehicle.position.z < stop_line
+		var target_speed: float = base_speed
+		if not signal_green:
+			var has_passed_stop_line: bool = current_coordinate > stop_line if base_speed > 0.0 else current_coordinate < stop_line
 			if not has_passed_stop_line:
-				var stopping_distance: float = stop_line - vehicle.position.z if base_speed > 0.0 else vehicle.position.z - stop_line
+				var stopping_distance: float = stop_line - current_coordinate if base_speed > 0.0 else current_coordinate - stop_line
 				if stopping_distance <= 0.0:
 					target_speed = 0.0
 				else:
-					# Gradual braking follows a stopping-distance curve instead of snapping to a halt.
+					# Smooth braking uses stopping distance and the signal for the vehicle's own road.
 					var safe_speed: float = sqrt(2.0 * 7.0 * stopping_distance)
 					var limited_speed: float = min(absf(base_speed), safe_speed)
 					target_speed = limited_speed if base_speed > 0.0 else -limited_speed
 		var rate: float = 7.5 if absf(target_speed) < absf(traffic_current_speeds[i]) else 3.2
 		traffic_current_speeds[i] = move_toward(traffic_current_speeds[i], target_speed, rate * delta)
-		var previous_z: float = vehicle.position.z
-		var next_z: float = previous_z + traffic_current_speeds[i] * delta
-		# Never cross a red-light stop line, even on a long frame.
-		if not traffic_ns_green:
-			if base_speed > 0.0 and previous_z <= stop_line and next_z > stop_line:
-				next_z = stop_line
+		var next_coordinate: float = current_coordinate + traffic_current_speeds[i] * delta
+		# Clamp at the stop line so long frames cannot let a car jump a red light.
+		if not signal_green:
+			if base_speed > 0.0 and current_coordinate <= stop_line and next_coordinate > stop_line:
+				next_coordinate = stop_line
 				traffic_current_speeds[i] = 0.0
-			elif base_speed < 0.0 and previous_z >= stop_line and next_z < stop_line:
-				next_z = stop_line
+			elif base_speed < 0.0 and current_coordinate >= stop_line and next_coordinate < stop_line:
+				next_coordinate = stop_line
 				traffic_current_speeds[i] = 0.0
-		vehicle.position.z = next_z
-		if base_speed > 0.0 and vehicle.position.z > car.global_position.z + 40.0:
-			vehicle.position.z = car.global_position.z - randf_range(180.0, 300.0)
+		if moves_x:
+			vehicle.position.x = next_coordinate
+		else:
+			vehicle.position.z = next_coordinate
+		if base_speed > 0.0 and next_coordinate > player_coordinate + 40.0:
+			var respawn_coordinate: float = player_coordinate - randf_range(180.0, 300.0)
+			if moves_x:
+				vehicle.position.x = respawn_coordinate
+			else:
+				vehicle.position.z = respawn_coordinate
 			traffic_current_speeds[i] = base_speed
-		elif base_speed < 0.0 and vehicle.position.z < car.global_position.z - 300.0:
-			vehicle.position.z = car.global_position.z + randf_range(55.0, 150.0)
+		elif base_speed < 0.0 and next_coordinate < player_coordinate - 300.0:
+			var respawn_coordinate: float = player_coordinate + randf_range(55.0, 150.0)
+			if moves_x:
+				vehicle.position.x = respawn_coordinate
+			else:
+				vehicle.position.z = respawn_coordinate
 			traffic_current_speeds[i] = base_speed
 
 func _build_street_props() -> void:
