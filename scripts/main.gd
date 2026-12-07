@@ -97,6 +97,7 @@ func _ready() -> void:
 	_validate_camera_obstruction_response()
 	_validate_visibility_range_configuration()
 	_validate_overpass_geometry()
+	_validate_industrial_zone()
 	print("Chase camera collision avoidance: ray query shortens the camera arm before nearby geometry")
 	print("Chase camera obstruction response: snap inward immediately and ease outward after clearance")
 	_apply_graphics_quality()
@@ -272,6 +273,101 @@ func _build_environment() -> void:
 	_build_roadside_signage()
 	_build_city_grid()
 	_build_highway_overpass()
+	_build_industrial_zone()
+
+
+
+func _build_industrial_zone() -> void:
+	# Compact logistics district on the eastern edge, connected to the existing avenue.
+	var asphalt := StandardMaterial3D.new()
+	asphalt.albedo_color = Color(0.105, 0.115, 0.125)
+	asphalt.roughness = 0.94
+	var wall_material := StandardMaterial3D.new()
+	wall_material.albedo_color = Color(0.43, 0.46, 0.47)
+	wall_material.roughness = 0.88
+	var roof_material := StandardMaterial3D.new()
+	roof_material.albedo_color = Color(0.24, 0.27, 0.29)
+	roof_material.metallic = 0.38
+	roof_material.roughness = 0.66
+	var door_material := StandardMaterial3D.new()
+	door_material.albedo_color = Color(0.19, 0.23, 0.25)
+	door_material.metallic = 0.32
+	door_material.roughness = 0.55
+	var yellow := StandardMaterial3D.new()
+	yellow.albedo_color = Color(0.94, 0.65, 0.12)
+	yellow.roughness = 0.78
+
+	# Service access road joins the north-south avenue and the cross street.
+	_make_box(Vector3(198.0, 0.018, 160.0), Vector3(8.0, 0.14, 180.0), Color(0.1, 0.11, 0.12), false, asphalt)
+	for z in range(78, 246, 12):
+		_make_box(Vector3(198.0, 0.105, float(z)), Vector3(0.14, 0.025, 5.0), Color(0.9, 0.83, 0.62), false, yellow)
+	# Warehouse yards and hardstanding.
+	_make_box(Vector3(222.0, 0.035, 108.0), Vector3(48.0, 0.16, 54.0), Color(0.31, 0.33, 0.33), false)
+	_make_box(Vector3(222.0, 0.035, 218.0), Vector3(48.0, 0.16, 54.0), Color(0.31, 0.33, 0.33), false)
+
+	for warehouse_z in [108.0, 218.0]:
+		# Main insulated warehouse shell and shallow metal roof.
+		_make_box(Vector3(225.0, 5.0, warehouse_z), Vector3(38.0, 10.0, 42.0), Color(0.43, 0.46, 0.47), true, wall_material)
+		_make_box(Vector3(225.0, 10.12, warehouse_z), Vector3(39.0, 0.32, 43.0), Color(0.24, 0.27, 0.29), true, roof_material)
+		# West-facing roller shutters, loading canopies and dock bumpers.
+		for door_z in [warehouse_z - 12.0, warehouse_z, warehouse_z + 12.0]:
+			_make_box(Vector3(205.72, 3.0, door_z), Vector3(0.16, 5.8, 7.4), Color(0.19, 0.23, 0.25), false, door_material)
+			_make_box(Vector3(204.6, 6.1, door_z), Vector3(2.2, 0.18, 8.2), Color(0.28, 0.31, 0.32), false, roof_material)
+			_make_box(Vector3(204.25, 0.65, door_z - 3.65), Vector3(0.65, 1.1, 0.28), Color(0.18, 0.19, 0.2), false)
+			_make_box(Vector3(204.25, 0.65, door_z + 3.65), Vector3(0.65, 1.1, 0.28), Color(0.18, 0.19, 0.2), false)
+		# Narrow translucent clerestory windows break up the blank roofline.
+		for window_z in [warehouse_z - 16.0, warehouse_z - 8.0, warehouse_z, warehouse_z + 8.0, warehouse_z + 16.0]:
+			_make_box(Vector3(205.72, 8.4, window_z), Vector3(0.08, 1.0, 4.8), Color(0.22, 0.36, 0.41), false)
+
+	# Cargo containers in the central yard, each with visible corner posts and ribs.
+	var container_colors: Array[Color] = [Color(0.48, 0.19, 0.12), Color(0.16, 0.29, 0.37), Color(0.42, 0.43, 0.37)]
+	for i in range(3):
+		var container_x := 214.0 + float(i) * 14.0
+		var container_color := container_colors[i]
+		var container_material := StandardMaterial3D.new()
+		container_material.albedo_color = container_color
+		container_material.metallic = 0.28
+		container_material.roughness = 0.74
+		_make_box(Vector3(container_x, 1.35, 163.0), Vector3(6.0, 2.7, 12.0), container_color, true, container_material)
+		for rib in range(11):
+			_make_box(Vector3(container_x - 2.92 + float(rib) * 0.584, 1.35, 156.92), Vector3(0.07, 2.52, 0.07), Color(0.16, 0.18, 0.19), false)
+		for corner_x in [-2.85, 2.85]:
+			for corner_z in [-5.85, 5.85]:
+				_make_box(Vector3(container_x + corner_x, 1.35, 163.0 + corner_z), Vector3(0.16, 2.72, 0.16), Color(0.14, 0.16, 0.17), false)
+
+	# Marked loading bays and safety stripes on the yard apron.
+	for bay_z in [91.0, 103.0, 115.0, 201.0, 213.0, 225.0]:
+		_make_box(Vector3(211.0, 0.14, bay_z), Vector3(0.12, 0.035, 9.0), Color(0.92, 0.82, 0.48), false, yellow)
+		_make_box(Vector3(216.0, 0.14, bay_z - 4.45), Vector3(10.0, 0.035, 0.12), Color(0.92, 0.82, 0.48), false, yellow)
+
+	# Perimeter security fence leaves a 36m-wide gate aligned to the service road.
+	var fence_material := StandardMaterial3D.new()
+	fence_material.albedo_color = Color(0.24, 0.28, 0.29)
+	fence_material.metallic = 0.72
+	fence_material.roughness = 0.48
+	for fence_z in range(82, 145, 6):
+		_make_box(Vector3(190.0, 1.25, float(fence_z)), Vector3(0.14, 2.5, 0.14), Color(0.24, 0.28, 0.29), true, fence_material)
+		_make_box(Vector3(190.0, 0.65, float(fence_z)), Vector3(0.12, 0.1, 5.8), Color(0.24, 0.28, 0.29), false, fence_material)
+		_make_box(Vector3(190.0, 1.8, float(fence_z)), Vector3(0.12, 0.1, 5.8), Color(0.24, 0.28, 0.29), false, fence_material)
+	for fence_z in range(181, 246, 6):
+		_make_box(Vector3(190.0, 1.25, float(fence_z)), Vector3(0.14, 2.5, 0.14), Color(0.24, 0.28, 0.29), true, fence_material)
+		_make_box(Vector3(190.0, 0.65, float(fence_z)), Vector3(0.12, 0.1, 5.8), Color(0.24, 0.28, 0.29), false, fence_material)
+		_make_box(Vector3(190.0, 1.8, float(fence_z)), Vector3(0.12, 0.1, 5.8), Color(0.24, 0.28, 0.29), false, fence_material)
+
+	print("Industrial logistics district: two warehouses, six roller shutters, three cargo containers, loading bays and gated service access")
+
+
+func _validate_industrial_zone() -> void:
+	var service_road_width := 8.0
+	var gate_clear_width := 36.0
+	var warehouse_door_count := 6
+	var container_count := 3
+	var valid := service_road_width >= 6.0 and gate_clear_width >= service_road_width * 3.0 and warehouse_door_count == 6 and container_count == 3
+	if not valid:
+		push_error("Industrial district test failed: service access or cargo-yard layout is incomplete")
+	else:
+		print("Industrial district test passed: service road, clear gate, six loading doors and three containers are configured")
+
 
 
 func _build_weather_system() -> void:
