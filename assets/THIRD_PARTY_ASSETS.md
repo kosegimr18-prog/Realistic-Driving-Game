@@ -61,3 +61,19 @@ The first city pass now mixes ten distinct building GLBs instead of repeating on
 | Convenience Store Building | https://mint.gg/free-3d-models/convenience-store-building | CC0 1.0 |
 
 Source pages declare each model as a textured GLB, free for commercial use and modification under CC0 1.0. Models are downloaded from their published Mint artifact URLs in both validation and Android build workflows. Their in-game scales are starting values and will be visually tuned in the next scene review.
+
+## Distinct city traffic vehicles (Mint CC0)
+
+The moving traffic pool now uses seven separate realistic vehicle silhouettes rather than recoloring one sports car. All seven are Mint GLB models published under CC0 1.0 Universal, including embedded textures; the CI workflows download the exact artifact URLs before Godot import.
+
+| In-game asset | Source page | License |
+|---|---|---|
+| 1990s Family Sedan | https://mint.gg/free-3d-models/1990s-family-sedan | CC0 1.0 |
+| Black Crossover SUV | https://mint.gg/free-3d-models/black-crossover-suv | CC0 1.0 |
+| Silver Sedan Car | https://mint.gg/free-3d-models/silver-sedan-car | CC0 1.0 |
+| White Taxi Sedan | https://mint.gg/free-3d-models/white-taxi-sedan | CC0 1.0 |
+| White Delivery Van | https://mint.gg/free-3d-models/white-delivery-van | CC0 1.0 |
+| White Crossover SUV | https://mint.gg/free-3d-models/white-crossover-suv | CC0 1.0 |
+| Blue Pickup Truck | https://mint.gg/free-3d-models/blue-pickup-truck | CC0 1.0 |
+
+These are background traffic models, not player-selectable garage cars. Their wheels are static meshes in the source assets; wheel animation and model-specific fit are separate follow-up work.
