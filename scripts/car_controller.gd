@@ -274,7 +274,7 @@ func _load_imported_vehicle() -> void:
 	for fallback_part in visual_root.get_children():
 		if fallback_part is VisualInstance3D:
 			(fallback_part as VisualInstance3D).visible = false
-	print("Loaded CC0 vehicle model: ", MODEL_PATH, " | hub-centered wheel rigs: ", imported_wheel_spin_pivots.size(), " | steerable front hubs: ", imported_front_steer_pivots.size(), " | imported cockpit steering pivot: ", is_instance_valid(imported_steering_pivot), " | visible fallback cockpit wheel: ", is_instance_valid(steering_wheel_visual))
+	print("Loaded CC0 vehicle model: ", MODEL_PATH, " | hub-centered wheel rigs: ", imported_wheel_spin_pivots.size(), " | steerable front hubs: ", imported_front_steer_pivots.size(), " | imported cockpit steering pivot: ", is_instance_valid(imported_steering_pivot), " | cockpit wheel present: ", is_instance_valid(imported_steering_pivot) or is_instance_valid(steering_wheel_visual))
 
 func _build_imported_wheel_rigs(root: Node3D) -> void:
 	for axle_name in ["Front_Left", "Front_Right", "Rear_Left", "Rear_Right"]:
