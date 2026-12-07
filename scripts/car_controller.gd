@@ -101,8 +101,13 @@ func _physics_process(delta: float) -> void:
 	var rear_slip_angle: float = atan2(local_velocity.x - yaw_rate_state * cg_to_rear_axle, maxf(absf(longitudinal_speed), 2.0))
 	var front_cornering_stiffness: float = 52000.0
 	var rear_cornering_stiffness: float = 56000.0
-	var front_normal_load: float = mass_kg * 9.81 * (cg_to_rear_axle / wheelbase)
-	var rear_normal_load: float = mass_kg * 9.81 * (cg_to_front_axle / wheelbase)
+	# Longitudinal load transfer changes the normal force available at each axle.
+	var longitudinal_acceleration_for_load: float = (speed - previous_speed) / maxf(delta, 0.001)
+	var static_front_load: float = mass_kg * 9.81 * (cg_to_rear_axle / wheelbase)
+	var static_rear_load: float = mass_kg * 9.81 * (cg_to_front_axle / wheelbase)
+	var load_transfer: float = mass_kg * longitudinal_acceleration_for_load * 0.52 / wheelbase
+	var front_normal_load: float = clampf(static_front_load - load_transfer, static_front_load * 0.55, static_front_load * 1.45)
+	var rear_normal_load: float = clampf(static_rear_load + load_transfer, static_rear_load * 0.55, static_rear_load * 1.45)
 	var front_lateral_force: float = clampf(-front_slip_angle * front_cornering_stiffness * tyre_force_ramp, -front_mu * front_normal_load, front_mu * front_normal_load)
 	var rear_lateral_force: float = clampf(-rear_slip_angle * rear_cornering_stiffness * tyre_force_ramp, -rear_mu * rear_normal_load, rear_mu * rear_normal_load)
 	var lateral_acceleration_from_tyres: float = (front_lateral_force + rear_lateral_force) / mass_kg
@@ -110,6 +115,8 @@ func _physics_process(delta: float) -> void:
 	local_velocity.x += lateral_acceleration_from_tyres * delta
 	local_velocity.z = move_toward(local_velocity.z, -speed, (grip * 1.6) * delta)
 	yaw_rate_state += yaw_acceleration_from_tyres * delta
+	# Tyre self-aligning and chassis damping prevent yaw from persisting after steering input ends.
+	yaw_rate_state *= exp(- (0.55 + front_mu * 0.45) * delta)
 	yaw_rate_state = clampf(yaw_rate_state, -1.8, 1.8)
 	if absf(yaw_rate_state) > 0.0005:
 		rotate_y(yaw_rate_state * delta)
