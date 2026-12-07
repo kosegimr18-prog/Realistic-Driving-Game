@@ -223,6 +223,14 @@ jobs:
             echo "Turn indicator scene setup did not initialize."
             exit 1
           fi
+          if ! grep -F "Adaptive headlight test passed: low beams activate at night and in rain, fog and storms, and switch off in clear daylight" runtime-check.log; then
+            echo "Adaptive headlight condition validation failed."
+            exit 1
+          fi
+          if ! grep -F "Adaptive headlights: paired low-beam spotlights ready for night, rain and fog" runtime-check.log; then
+            echo "Adaptive headlight scene setup did not initialize."
+            exit 1
+          fi
           if ! grep -F "Drift yaw recovery test passed: handbrake rear-grip loss allows rotation and restored grip progressively settles yaw" runtime-check.log; then
             echo "Drift yaw recovery validation failed."
             exit 1
