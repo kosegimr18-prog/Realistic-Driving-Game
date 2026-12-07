@@ -288,12 +288,20 @@ func _validate_ackermann_geometry() -> void:
 	const TEST_STEER := 0.25
 	const TEST_WHEELBASE := 2.65
 	const TEST_TRACK := 1.55
-	var inside_angle := absf(_calculate_ackermann_angle(TEST_STEER, -TEST_TRACK * 0.5, TEST_WHEELBASE, TEST_TRACK))
-	var outside_angle := absf(_calculate_ackermann_angle(TEST_STEER, TEST_TRACK * 0.5, TEST_WHEELBASE, TEST_TRACK))
-	if inside_angle <= outside_angle:
-		push_error("Ackermann geometry test failed: inside wheel must steer farther than outside wheel")
+	var left_inside := absf(_calculate_ackermann_angle(TEST_STEER, -TEST_TRACK * 0.5, TEST_WHEELBASE, TEST_TRACK))
+	var left_outside := absf(_calculate_ackermann_angle(TEST_STEER, TEST_TRACK * 0.5, TEST_WHEELBASE, TEST_TRACK))
+	var right_inside := absf(_calculate_ackermann_angle(-TEST_STEER, TEST_TRACK * 0.5, TEST_WHEELBASE, TEST_TRACK))
+	var right_outside := absf(_calculate_ackermann_angle(-TEST_STEER, -TEST_TRACK * 0.5, TEST_WHEELBASE, TEST_TRACK))
+	var center_left := _calculate_ackermann_angle(0.0, -TEST_TRACK * 0.5, TEST_WHEELBASE, TEST_TRACK)
+	var center_right := _calculate_ackermann_angle(0.0, TEST_TRACK * 0.5, TEST_WHEELBASE, TEST_TRACK)
+	var left_valid := left_inside > left_outside
+	var right_valid := right_inside > right_outside
+	var centered_valid := is_zero_approx(center_left) and is_zero_approx(center_right)
+	if not left_valid or not right_valid or not centered_valid:
+		push_error("Ackermann geometry test failed: inner/outer or centered steering angles are inconsistent")
 	else:
-		print("Ackermann geometry test passed: inner wheel angle exceeds outer wheel angle")
+		print("Ackermann geometry test passed: left/right inner wheels steer farther and both wheels return to center")
+	print("Wheel coordinate frame: lateral offsets measured in vehicle space after imported model orientation")
 
 func _build_vehicle() -> void:
 	var collider := CollisionShape3D.new()
@@ -459,7 +467,7 @@ func _build_imported_wheel_rigs(root: Node3D) -> void:
 			part.reparent(spin_pivot, true)
 			imported_wheel_nodes.append(part)
 		imported_wheel_spin_pivots.append(spin_pivot)
-		imported_wheel_lateral_offsets.append(root.to_local(tire.global_position).x)
+		imported_wheel_lateral_offsets.append(visual_root.to_local(tire.global_position).x)
 		# A separate mount lets each wheel move vertically without disturbing steering or spin.
 		var suspension_mount := Node3D.new()
 		suspension_mount.name = axle_name + "_Suspension_Mount"
@@ -484,7 +492,7 @@ func _build_imported_wheel_rigs(root: Node3D) -> void:
 		suspension_rays.append(suspension_ray)
 		if axle_name.begins_with("Front"):
 			imported_front_steer_pivots.append(steer_pivot)
-			imported_front_steer_offsets.append(root.to_local(tire.global_position).x)
+			imported_front_steer_offsets.append(visual_root.to_local(tire.global_position).x)
 	print("Independent suspension raycasts: ", suspension_rays.size(), " | spring-damper wheel mounts: ", suspension_mounts.size())
 
 func _update_suspension(delta: float) -> void:
