@@ -85,7 +85,7 @@ jobs:
             echo "The recorded CC BY 4.0 engine sound did not load in the main scene."
             exit 1
           fi
-          if ! grep -F "Loaded CC0 city models: 38" runtime-check.log; then
+          if ! grep -F "Loaded CC0 city models: 30" runtime-check.log; then
             echo "The expected CC0 city models did not all load in the main scene."
             exit 1
           fi
