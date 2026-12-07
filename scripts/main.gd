@@ -62,7 +62,7 @@ func _ready() -> void:
 	_build_car()
 	_build_camera()
 	_build_hud()
-	print("Vehicle damage system: collision impact damage and reduced engine performance")
+	print("Vehicle damage system: impact-based condition, reduced engine power, braking and tyre grip")
 
 func _process(delta: float) -> void:
 	_update_day_night_cycle(delta)
