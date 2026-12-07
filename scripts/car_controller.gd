@@ -66,7 +66,9 @@ func _ready() -> void:
 	_validate_ackermann_geometry()
 	_validate_steering_response()
 	_validate_wheel_kinematics()
+	_validate_anti_roll_response()
 	print("Steering response: rate-limited steering input with smooth return to center")
+	print("Suspension anti-roll response: axle-coupled spring travel reduces left/right body roll")
 	print("Wheel spin response: forward/reverse direction and inner/outer turn speed validated")
 
 func _exit_tree() -> void:
@@ -303,6 +305,19 @@ func _validate_wheel_kinematics() -> void:
 		push_error("Wheel kinematics test failed: turn speed differential or reverse wheel direction is inconsistent")
 	else:
 		print("Wheel kinematics test passed: outer wheel travels faster in a forward turn and both wheels reverse correctly")
+
+
+func _calculate_anti_roll_adjustment(current_offset: float, opposite_offset: float, stiffness: float) -> float:
+	return -(current_offset - opposite_offset) * clampf(stiffness, 0.0, 0.5)
+
+func _validate_anti_roll_response() -> void:
+	var left_adjustment := _calculate_anti_roll_adjustment(0.10, 0.0, 0.15)
+	var right_adjustment := _calculate_anti_roll_adjustment(0.0, 0.10, 0.15)
+	var equal_adjustment := _calculate_anti_roll_adjustment(0.04, 0.04, 0.15)
+	if left_adjustment >= 0.0 or right_adjustment <= 0.0 or not is_equal_approx(left_adjustment + right_adjustment, 0.0) or not is_zero_approx(equal_adjustment):
+		push_error("Suspension anti-roll test failed: paired wheel travel correction is not balanced")
+	else:
+		print("Suspension anti-roll test passed: paired wheel travel is balanced and resists body roll")
 
 func _calculate_steering_response(current: float, target: float, delta: float) -> float:
 	return move_toward(current, target, maxf(steering_speed, 0.1) * delta)
@@ -559,6 +574,11 @@ func _update_suspension(delta: float) -> void:
 		# Transfer visible spring load forward under braking and outward while cornering.
 		var longitudinal_load_offset := (-longitudinal_acceleration if suspension_front_axles[i] else longitudinal_acceleration) * 0.0035
 		var lateral_load_offset := -lateral_acceleration * suspension_side_signs[i] * 0.0018
+		# Couple left/right spring travel on each axle to resist excessive body roll.
+		var axle_pair_index := i + 1 if i % 2 == 0 else i - 1
+		if axle_pair_index >= 0 and axle_pair_index < suspension_offsets.size():
+			var anti_roll_stiffness := 0.14 if suspension_front_axles[i] else 0.10
+			target_offset += _calculate_anti_roll_adjustment(suspension_offsets[i], suspension_offsets[axle_pair_index], anti_roll_stiffness)
 		target_offset = clampf(target_offset + longitudinal_load_offset + lateral_load_offset, -MAX_DROOP, MAX_COMPRESSION)
 		# A damped spring filters road-height changes without making all four wheels rigid.
 		var spring_acceleration := (target_offset - suspension_offsets[i]) * SPRING_RATE - suspension_velocities[i] * DAMPING_RATE
