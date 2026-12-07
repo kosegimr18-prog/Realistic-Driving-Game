@@ -194,7 +194,11 @@ jobs:
           grep -F "Loaded CC0 city models: 30" runtime-check.log
           grep -F "Animated sidewalk pedestrians: 8" runtime-check.log
           grep -F "Dynamic day-night cycle: animated sky, ambient light, fog and sun over 12 minutes" runtime-check.log
-          grep -F "Weather system: GPU rain particles and wet-road grip response" runtime-check.log
+          grep -F "Weather system: selectable sunny, cloudy, rain, fog and storm presets" runtime-check.log
+          grep -F "Weather preset applied: SUNNY" runtime-check.log
+          grep -F "Graphics settings: four runtime quality presets with shadow, fog and particle scaling" runtime-check.log
+          grep -F "Graphics quality applied: HIGH" runtime-check.log
+          grep -F "Urban street furniture: benches, litter bins and pedestrian bollards instanced" runtime-check.log
           grep -F "Vehicle damage system: impact-based condition, reduced engine power, braking and tyre grip" runtime-check.log
           grep -F "Repair service: dealership proximity check, stationary-only repair and full condition restore" runtime-check.log
           grep -F "Fuel simulation: 55L tank, distance-based 11-18L/100km use, idle burn and empty-tank cutoff" runtime-check.log
