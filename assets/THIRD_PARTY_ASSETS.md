@@ -20,6 +20,15 @@
 
 The previously tested Ferrari 250 GTO OGG sample is no longer used by the active engine audio system.
 
+## Road surface PBR textures
+
+- Source: https://polyhaven.com/a/asphalt_02
+- Asset: Asphalt 02 by Rob Tuytel.
+- Files: `assets/textures/asphalt_02_diff.jpg`, `asphalt_02_nor_gl.jpg`, and `asphalt_02_rough.jpg`.
+- License: CC0 1.0 Universal, public domain dedication; commercial use and modification are permitted without attribution.
+- Use: world-triplanar asphalt albedo, OpenGL normal, and roughness maps on the connected road network.
+- Build integration: GitHub Actions fetches the 4K JPG maps before Godot import.
+
 ## City architecture models
 
 All six city models below are published by Mint as GLB files under CC0 1.0 Universal. The license permits commercial use, modification and redistribution without attribution. GitHub Actions downloads the original files from their published asset URLs before importing the Godot project.
