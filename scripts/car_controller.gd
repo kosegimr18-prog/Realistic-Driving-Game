@@ -32,6 +32,7 @@ var engine_rpm := 900.0
 var imported_wheel_nodes: Array[MeshInstance3D] = []
 var imported_front_wheels: Array[MeshInstance3D] = []
 var imported_wheel_spin_pivots: Array[Node3D] = []
+var imported_wheel_lateral_offsets: Array[float] = []
 var imported_front_steer_pivots: Array[Node3D] = []
 var imported_steering_pivot: Node3D
 var suspension_mounts: Array[Node3D] = []
@@ -48,6 +49,7 @@ func _ready() -> void:
 	print("Vehicle handling model: two-axle tyre forces, dynamic axle load transfer, yaw damping and handbrake oversteer")
 	print("Independent suspension: four raycast wheels, spring-damper travel and braking/cornering load transfer")
 	print("Vehicle suspension dynamics: terrain contact, spring-damper travel and acceleration load transfer")
+	print("Wheel kinematics: per-wheel rotational speed includes cornering yaw velocity")
 
 func _exit_tree() -> void:
 	if is_instance_valid(engine_audio):
@@ -61,6 +63,7 @@ func _exit_tree() -> void:
 	imported_wheel_nodes.clear()
 	imported_front_wheels.clear()
 	imported_wheel_spin_pivots.clear()
+	imported_wheel_lateral_offsets.clear()
 	imported_front_steer_pivots.clear()
 	imported_steering_pivot = null
 	wheel_nodes.clear()
@@ -187,8 +190,11 @@ func _physics_process(delta: float) -> void:
 	for wheel in front_wheels:
 		wheel.rotation.y = -wheel_steering_angle
 	# Each imported wheel assembly now rotates around a pivot at the hub, not each mesh's origin.
-	for wheel_pivot in imported_wheel_spin_pivots:
-		wheel_pivot.rotate_object_local(Vector3(0.0, 0.0, 1.0), speed * delta / 0.405)
+	for wheel_index in range(imported_wheel_spin_pivots.size()):
+		var lateral_offset: float = imported_wheel_lateral_offsets[wheel_index] if wheel_index < imported_wheel_lateral_offsets.size() else 0.0
+		# During a turn, the outer wheel travels farther than the inner wheel.
+		var individual_wheel_speed := -actual_local_velocity.z + yaw_rate * lateral_offset
+		imported_wheel_spin_pivots[wheel_index].rotate_object_local(Vector3(0.0, 0.0, 1.0), individual_wheel_speed * delta / 0.405)
 	for steer_pivot in imported_front_steer_pivots:
 		steer_pivot.rotation.y = wheel_steering_angle
 	if is_instance_valid(imported_steering_pivot):
@@ -357,6 +363,7 @@ func _build_imported_wheel_rigs(root: Node3D) -> void:
 			part.reparent(spin_pivot, true)
 			imported_wheel_nodes.append(part)
 		imported_wheel_spin_pivots.append(spin_pivot)
+		imported_wheel_lateral_offsets.append(root.to_local(tire.global_position).x)
 		# A separate mount lets each wheel move vertically without disturbing steering or spin.
 		var suspension_mount := Node3D.new()
 		suspension_mount.name = axle_name + "_Suspension_Mount"
