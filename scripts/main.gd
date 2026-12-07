@@ -12,6 +12,11 @@ var repair_button: Button
 var fuel_label: Label
 var refuel_button: Button
 var paint_button: Button
+var quality_button: Button
+var weather_button: Button
+var quality_level := 2
+var weather_mode := 0
+var weather_label_names: Array[String] = ["SUNNY", "CLOUDY", "RAIN", "FOG", "STORM"]
 var mission_label: Label
 var money_label: Label
 var mission_marker: MeshInstance3D
@@ -42,6 +47,8 @@ var base_asphalt_roughness := 0.94
 var weather_clock := 0.0
 var weather_is_raining := false
 const WEATHER_CYCLE_DURATION := 300.0
+var weather_fog_base := 0.0018
+var weather_sun_multiplier := 1.0
 var day_cycle_seconds := 0.0
 const DAY_CYCLE_DURATION := 720.0
 var traffic_signal_clock := 0.0
@@ -74,7 +81,10 @@ func _ready() -> void:
 	_load_game()
 	_build_environment()
 	_build_weather_system()
-	print("Weather system: GPU rain particles and wet-road grip response")
+	_apply_weather_mode()
+	_apply_graphics_quality()
+	print("Weather system: selectable sunny, cloudy, rain, fog and storm presets")
+	print("Graphics settings: four runtime quality presets with shadow, fog and particle scaling")
 	print("Dynamic day-night cycle: animated sky, ambient light, fog and sun over 12 minutes")
 	_build_traffic_signals()
 	_build_pedestrians()
@@ -224,6 +234,7 @@ func _build_environment() -> void:
 		_make_box(Vector3(0, 0.045, z), Vector3(0.16, 0.025, 4.0), Color(0.95, 0.88, 0.55), false)
 	_build_street_props()
 	_build_city_details()
+	_build_street_furniture()
 	_build_city_grid()
 
 
@@ -256,19 +267,87 @@ func _build_weather_system() -> void:
 	print("Weather system: GPU rain particles and wet-road grip response")
 
 func _update_weather(delta: float) -> void:
-	weather_clock = fposmod(weather_clock + delta, WEATHER_CYCLE_DURATION)
-	# Clear conditions for the first 180 seconds, followed by a 120-second rain period.
-	var should_rain := weather_clock >= 180.0
-	if should_rain != weather_is_raining:
-		weather_is_raining = should_rain
-		if is_instance_valid(rain_particles):
-			rain_particles.emitting = weather_is_raining
-		if is_instance_valid(asphalt_material):
-			asphalt_material.roughness = 0.48 if weather_is_raining else base_asphalt_roughness
-			asphalt_material.metallic = 0.12 if weather_is_raining else 0.015
-		if is_instance_valid(environment_resource):
-			environment_resource.fog_density = 0.0032 if weather_is_raining else 0.0018
-		print("Weather changed: ", "rain" if weather_is_raining else "clear")
+	weather_clock += delta
+	# Weather is now player-selectable; the clock is retained for smooth transitions and future ambient events.
+
+func _apply_weather_mode() -> void:
+	weather_is_raining = weather_mode == 2 or weather_mode == 4
+	if is_instance_valid(rain_particles):
+		rain_particles.emitting = weather_is_raining
+		rain_particles.amount = 1500 if weather_mode == 4 else 900
+	if is_instance_valid(rain_material):
+		rain_material.initial_velocity_min = 22.0 if weather_mode == 4 else 18.0
+		rain_material.initial_velocity_max = 31.0 if weather_mode == 4 else 25.0
+		rain_material.direction = Vector3(-0.22, -1.0, 0.0) if weather_mode == 4 else Vector3(0.0, -1.0, 0.0)
+	if is_instance_valid(asphalt_material):
+		var wet := weather_mode == 2 or weather_mode == 4
+		asphalt_material.roughness = 0.39 if wet else base_asphalt_roughness
+		asphalt_material.metallic = 0.16 if wet else 0.015
+	if is_instance_valid(environment_resource):
+		match weather_mode:
+			0: environment_resource.fog_density = 0.0012
+			1: environment_resource.fog_density = 0.0025
+			2: environment_resource.fog_density = 0.0038
+			3: environment_resource.fog_density = 0.012
+			4: environment_resource.fog_density = 0.006
+		weather_fog_base = environment_resource.fog_density
+	if is_instance_valid(sky_material_resource):
+		match weather_mode:
+			0:
+				sky_material_resource.sky_top_color = Color(0.19, 0.39, 0.62)
+				sky_material_resource.sky_horizon_color = Color(0.72, 0.81, 0.88)
+			1:
+				sky_material_resource.sky_top_color = Color(0.25, 0.31, 0.39)
+				sky_material_resource.sky_horizon_color = Color(0.56, 0.62, 0.67)
+			2, 4:
+				sky_material_resource.sky_top_color = Color(0.12, 0.17, 0.23)
+				sky_material_resource.sky_horizon_color = Color(0.38, 0.45, 0.51)
+			3:
+				sky_material_resource.sky_top_color = Color(0.48, 0.53, 0.56)
+				sky_material_resource.sky_horizon_color = Color(0.63, 0.67, 0.68)
+	if is_instance_valid(sun_light):
+		sun_light.light_energy = 0.72 if weather_mode == 1 else 0.58 if weather_mode == 2 else 0.42 if weather_mode == 3 else 0.48 if weather_mode == 4 else 1.25
+	print("Weather preset applied: ", weather_label_names[weather_mode])
+	if is_instance_valid(car):
+		car.set("grip", 8.5 if not weather_is_raining else 5.9 if weather_mode == 4 else 6.2)
+		car.set("handbrake_grip", 1.8 if not weather_is_raining else 1.25 if weather_mode == 4 else 1.35)
+
+func _cycle_weather_mode() -> void:
+	weather_mode = (weather_mode + 1) % weather_label_names.size()
+	_apply_weather_mode()
+	if is_instance_valid(weather_button):
+		weather_button.text = "WEATHER: " + weather_label_names[weather_mode]
+
+func _apply_graphics_quality() -> void:
+	if is_instance_valid(sun_light):
+		sun_light.shadow_enabled = quality_level >= 1
+		sun_light.directional_shadow_max_distance = [55.0, 85.0, 125.0, 180.0][quality_level]
+		if quality_level == 0:
+			sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		else:
+			sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	if is_instance_valid(rain_particles):
+		rain_particles.amount = [250, 550, 900, 1500][quality_level] if weather_is_raining else [250, 550, 900, 1500][quality_level]
+	if is_instance_valid(environment_resource):
+		environment_resource.fog_enabled = quality_level >= 1
+		if quality_level == 0:
+			environment_resource.glow_enabled = false
+			environment_resource.ssao_enabled = false
+		elif quality_level == 1:
+			environment_resource.glow_enabled = false
+			environment_resource.ssao_enabled = false
+		else:
+			environment_resource.glow_enabled = quality_level >= 3
+			environment_resource.ssao_enabled = quality_level >= 2
+	print("Graphics quality applied: ", ["LOW", "MEDIUM", "HIGH", "ULTRA"][quality_level])
+	if is_instance_valid(quality_button):
+		quality_button.text = "QUALITY: " + ["LOW", "MEDIUM", "HIGH", "ULTRA"][quality_level]
+
+func _cycle_graphics_quality() -> void:
+	quality_level = (quality_level + 1) % 4
+	_apply_graphics_quality()
+	if is_instance_valid(quality_button):
+		quality_button.text = "QUALITY: " + ["LOW", "MEDIUM", "HIGH", "ULTRA"][quality_level]
 
 func _update_day_night_cycle(delta: float) -> void:
 	if not is_instance_valid(environment_resource) or not is_instance_valid(sky_material_resource) or not is_instance_valid(sun_light):
@@ -293,6 +372,48 @@ func _update_day_night_cycle(delta: float) -> void:
 	sun_light.light_energy = lerpf(0.015, 1.25, daylight)
 	sun_light.light_color = Color(0.43, 0.52, 0.78).lerp(Color(1.0, 0.94, 0.82), daylight).lerp(Color(1.0, 0.48, 0.24), horizon_warmth * 0.55)
 	sun_light.rotation_degrees = Vector3(-10.0 - sun_height * 65.0, -32.0, 0.0)
+
+func _build_street_furniture() -> void:
+	# Repeated street furniture is instanced to add lived-in detail without a node per prop.
+	var bench_material := StandardMaterial3D.new()
+	bench_material.albedo_color = Color(0.24, 0.17, 0.11)
+	bench_material.roughness = 0.82
+	var metal_material := StandardMaterial3D.new()
+	metal_material.albedo_color = Color(0.16, 0.19, 0.21)
+	metal_material.metallic = 0.68
+	metal_material.roughness = 0.42
+	var bench_seat := BoxMesh.new()
+	bench_seat.size = Vector3(1.55, 0.09, 0.42)
+	var bench_leg := BoxMesh.new()
+	bench_leg.size = Vector3(0.08, 0.48, 0.08)
+	var seat_transforms: Array[Transform3D] = []
+	var leg_transforms: Array[Transform3D] = []
+	var bin_mesh := CylinderMesh.new()
+	bin_mesh.top_radius = 0.22
+	bin_mesh.bottom_radius = 0.19
+	bin_mesh.height = 0.72
+	var bin_transforms: Array[Transform3D] = []
+	for z in [-180.0, -100.0, -20.0, 60.0, 140.0, 220.0]:
+		for side in [-1.0, 1.0]:
+			var x := side * 9.15
+			seat_transforms.append(Transform3D(Basis(), Vector3(x, 0.72, z)))
+			for leg_side in [-1.0, 1.0]:
+				leg_transforms.append(Transform3D(Basis(), Vector3(x + leg_side * 0.58, 0.34, z)))
+			bin_transforms.append(Transform3D(Basis(), Vector3(x + side * 0.8, 0.42, z + 3.0)))
+	_add_mesh_multimesh("Street_Bench_Seats", bench_seat, bench_material, seat_transforms)
+	_add_mesh_multimesh("Street_Bench_Legs", bench_leg, metal_material, leg_transforms)
+	_add_mesh_multimesh("Street_Litter_Bins", bin_mesh, metal_material, bin_transforms)
+	var bollard_mesh := CylinderMesh.new()
+	bollard_mesh.top_radius = 0.075
+	bollard_mesh.bottom_radius = 0.11
+	bollard_mesh.height = 0.78
+	var bollard_transforms: Array[Transform3D] = []
+	for junction in [-160.0, -80.0, 0.0, 80.0, 160.0]:
+		for side in [-1.0, 1.0]:
+			for offset in [-1.0, 1.0]:
+				bollard_transforms.append(Transform3D(Basis(), Vector3(side * 8.45, 0.42, junction + offset * 5.2)))
+	_add_mesh_multimesh("Pedestrian_Safety_Bollards", bollard_mesh, metal_material, bollard_transforms)
+	print("Urban street furniture: benches, litter bins and pedestrian bollards instanced")
 
 func _build_city_details() -> void:
 	# Sidewalks and pedestrian markings around the main avenue.
@@ -1017,6 +1138,24 @@ func _build_hud() -> void:
 	camera_button.add_theme_font_size_override("font_size", 18)
 	camera_button.pressed.connect(_toggle_camera)
 	layer.add_child(camera_button)
+	weather_button = Button.new()
+	weather_button.text = "WEATHER: " + weather_label_names[weather_mode]
+	weather_button.size = Vector2(142, 48)
+	weather_button.anchor_left = 1.0
+	weather_button.anchor_right = 1.0
+	weather_button.position = Vector2(-304, 24)
+	weather_button.add_theme_font_size_override("font_size", 14)
+	weather_button.pressed.connect(_cycle_weather_mode)
+	layer.add_child(weather_button)
+	quality_button = Button.new()
+	quality_button.text = "QUALITY: " + ["LOW", "MEDIUM", "HIGH", "ULTRA"][quality_level]
+	quality_button.size = Vector2(142, 48)
+	quality_button.anchor_left = 1.0
+	quality_button.anchor_right = 1.0
+	quality_button.position = Vector2(-304, 82)
+	quality_button.add_theme_font_size_override("font_size", 14)
+	quality_button.pressed.connect(_cycle_graphics_quality)
+	layer.add_child(quality_button)
 	repair_button = Button.new()
 	repair_button.text = "REPAIR"
 	repair_button.size = Vector2(142, 54)
