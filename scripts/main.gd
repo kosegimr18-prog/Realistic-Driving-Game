@@ -854,7 +854,7 @@ func _build_highway_overpass() -> void:
 
 	# Continuous concrete parapets protect both edges along the deck and sloped approaches.
 	for side in [-1.0, 1.0]:
-		_make_oriented_box(Vector3(road_x + side * 5.55, deck_height + 0.72, 160.0), Vector3(0.28, 1.15, deck_length), Color(0.34, 0.37, 0.39), true, barrier_material)
+		_make_oriented_box(Vector3(road_x + side * 5.55, deck_height + 0.72, 160.0), Vector3(0.28, 1.15, deck_length), Color(0.34, 0.37, 0.39), Basis(), true, barrier_material)
 		_make_oriented_box(Vector3(road_x + side * 5.55, 3.92, 127.0), Vector3(0.28, 1.15, ramp_length), Color(0.34, 0.37, 0.39), Basis(Vector3.RIGHT, -ramp_angle), true, barrier_material)
 		_make_oriented_box(Vector3(road_x + side * 5.55, 3.92, 193.0), Vector3(0.28, 1.15, ramp_length), Color(0.34, 0.37, 0.39), Basis(Vector3.RIGHT, ramp_angle), true, barrier_material)
 
