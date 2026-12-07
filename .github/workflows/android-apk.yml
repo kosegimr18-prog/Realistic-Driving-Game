@@ -37,6 +37,19 @@ jobs:
           test -s assets/audio/ferrari_250_gto_engine.ogg
           echo "Downloaded recorded engine sound ($(du -h assets/audio/ferrari_250_gto_engine.ogg | cut -f1))"
 
+      - name: Download CC0 realistic city models
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p assets/city
+          curl -fL --retry 3 --retry-delay 2 "https://cdn.mint.gg/owned-artifacts/03f17ee3beef165c0bdf18b0195807164ae0549686922dfbc27f1bb6f0f230e1" -o assets/city/middle_eastern_town_building.glb
+          curl -fL --retry 3 --retry-delay 2 "https://cdn.mint.gg/owned-artifacts/b294bbcdb08936495831532c20e5e8ac2c2df669aba54d8dca862fe9159e0090" -o assets/city/glass_office_building.glb
+          curl -fL --retry 3 --retry-delay 2 "https://cdn.mint.gg/owned-artifacts/344966f3f7e93949ec04f2784ab0794af65a7be9d2b60511ea62427061bbccae" -o assets/city/glass_skyscraper_tower.glb
+          curl -fL --retry 3 --retry-delay 2 "https://cdn.mint.gg/owned-artifacts/7fb990653cda8d88b941cb30e03141b28e8fd1c90cceb10ab01399bfac90972a" -o assets/city/apartment_tower_block.glb
+          curl -fL --retry 3 --retry-delay 2 "https://cdn.mint.gg/owned-artifacts/b038f6909c7d0a9c761937167ff3cd48758f686fc6b5ae8f3b20be8856f6ca85" -o assets/city/modern_gas_station.glb
+          curl -fL --retry 3 --retry-delay 2 "https://cdn.mint.gg/owned-artifacts/006010616a753da774713f7eb674444193e9a8c7caa1f1e561b938ae40f63917" -o assets/city/car_dealership_showroom.glb
+          for model in assets/city/*.glb; do test -s "$model"; done
+          du -h assets/city/*.glb
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
