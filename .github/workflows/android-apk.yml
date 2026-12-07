@@ -183,6 +183,10 @@ jobs:
             echo "Ackermann steering geometry did not initialize."
             exit 1
           fi
+          if ! grep -F "Ackermann geometry test passed: inner wheel angle exceeds outer wheel angle" runtime-check.log; then
+            echo "Ackermann inner/outer wheel angle test failed."
+            exit 1
+          fi
           grep -F "Loaded CC0 city models: 30" runtime-check.log
 
       - name: Export debug APK
