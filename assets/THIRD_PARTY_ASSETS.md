@@ -45,3 +45,19 @@ All six city models below are published by Mint as GLB files under CC0 1.0 Unive
 The source pages publish embedded textures with the GLB models and explicitly state that the mesh and textures are covered by CC0 1.0. The project scales the models uniformly for use as city buildings and roadside landmarks.
 
 The binary assets are fetched during CI rather than committed to this repository. If you open the project outside CI without downloading these assets, the built-in fallback car remains available and the game runs without the recorded engine audio.
+
+
+## Expanded realistic city architecture (Mint CC0)
+
+The first city pass now mixes ten distinct building GLBs instead of repeating only four building types. Six additional models are fetched during CI and are CC0 1.0 Universal, including their embedded textures:
+
+| In-game asset | Source page | License |
+|---|---|---|
+| Egyptian Apartment Building | https://mint.gg/free-3d-models/egyptian-apartment-building | CC0 1.0 |
+| Middle Eastern Bazaar Street | https://mint.gg/free-3d-models/middle-eastern-bazaar-street | CC0 1.0 |
+| Modern Apartment Building | https://mint.gg/free-3d-models/modern-apartment-building | CC0 1.0 |
+| Modern Commercial Building | https://mint.gg/free-3d-models/modern-commercial-building | CC0 1.0 |
+| Concrete Parking Garage | https://mint.gg/free-3d-models/concrete-parking-garage | CC0 1.0 |
+| Convenience Store Building | https://mint.gg/free-3d-models/convenience-store-building | CC0 1.0 |
+
+Source pages declare each model as a textured GLB, free for commercial use and modification under CC0 1.0. Models are downloaded from their published Mint artifact URLs in both validation and Android build workflows. Their in-game scales are starting values and will be visually tuned in the next scene review.
