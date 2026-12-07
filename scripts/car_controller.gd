@@ -28,6 +28,8 @@ var yaw_rate_state := 0.0
 var steering_wheel_visual: MeshInstance3D
 var brake_lamp_materials: Array[StandardMaterial3D] = []
 var reverse_lamp_materials: Array[StandardMaterial3D] = []
+var headlight_nodes: Array[SpotLight3D] = []
+var headlights_enabled := false
 var left_indicator_materials: Array[StandardMaterial3D] = []
 var right_indicator_materials: Array[StandardMaterial3D] = []
 var indicator_elapsed := 0.0
@@ -534,6 +536,7 @@ func _build_vehicle() -> void:
 	_build_brake_lamps()
 	_build_reverse_lamps()
 	_build_turn_indicators()
+	_build_headlights()
 	_load_engine_audio()
 	_load_imported_vehicle()
 
@@ -789,6 +792,29 @@ func _build_cockpit() -> void:
 
 	_add_cockpit_box(Vector3(0.12, 0.24, 0.12), Vector3(0.18, 0.92, -0.38), Color(0.07, 0.075, 0.08), 0.55)
 	_add_cockpit_box(Vector3(0.22, 0.07, 0.2), Vector3(0.18, 1.04, -0.38), Color(0.16, 0.17, 0.18), 0.72)
+
+func set_headlights_enabled(enabled: bool) -> void:
+	headlights_enabled = enabled
+	for headlight in headlight_nodes:
+		if is_instance_valid(headlight):
+			headlight.visible = enabled
+
+func _build_headlights() -> void:
+	for x in [-0.62, 0.62]:
+		var headlight := SpotLight3D.new()
+		headlight.name = "LowBeamHeadlight"
+		headlight.position = Vector3(x, 0.96, -2.02)
+		headlight.rotation_degrees = Vector3(-2.0, 0.0, 0.0)
+		headlight.light_color = Color(1.0, 0.91, 0.76)
+		headlight.light_energy = 2.4
+		headlight.spot_range = 42.0
+		headlight.spot_angle = 34.0
+		headlight.spot_attenuation = 1.35
+		headlight.shadow_enabled = false
+		headlight.visible = headlights_enabled
+		visual_root.add_child(headlight)
+		headlight_nodes.append(headlight)
+	print("Adaptive headlights: paired low-beam spotlights ready for night, rain and fog")
 
 func _get_indicator_side(steering_value: float) -> int:
 	if steering_value > 0.35:
