@@ -239,6 +239,7 @@ func _build_environment() -> void:
 	_build_city_details()
 	_build_street_furniture()
 	_build_bus_stops()
+	_build_roadside_signage()
 	_build_city_grid()
 
 
@@ -513,6 +514,70 @@ func _build_bus_stops() -> void:
 	_add_mesh_multimesh("Bus_Stop_Benches", seat_mesh, seat_material, seats)
 	_add_mesh_multimesh("Bus_Stop_Ad_Panels", ad_mesh, ad_material, ad_panels)
 	print("Boulevard bus stops: 4 shelters with glass, steel frames, benches and lit panels")
+
+
+func _build_roadside_signage() -> void:
+	# Directional street-name boards and bus-stop markers make intersections readable at driving speed.
+	var pole_material := StandardMaterial3D.new()
+	pole_material.albedo_color = Color(0.16, 0.18, 0.2)
+	pole_material.metallic = 0.74
+	pole_material.roughness = 0.36
+	var sign_material := StandardMaterial3D.new()
+	sign_material.albedo_color = Color(0.035, 0.16, 0.24)
+	sign_material.metallic = 0.18
+	sign_material.roughness = 0.48
+	var accent_material := StandardMaterial3D.new()
+	accent_material.albedo_color = Color(0.92, 0.68, 0.2)
+	accent_material.metallic = 0.28
+	accent_material.roughness = 0.4
+	var pole_mesh := CylinderMesh.new()
+	pole_mesh.top_radius = 0.045
+	pole_mesh.bottom_radius = 0.065
+	pole_mesh.height = 2.65
+	var sign_mesh := BoxMesh.new()
+	sign_mesh.size = Vector3(0.11, 0.72, 1.85)
+	var accent_mesh := BoxMesh.new()
+	accent_mesh.size = Vector3(0.125, 0.075, 1.68)
+	var poles: Array[Transform3D] = []
+	var panels: Array[Transform3D] = []
+	var accents: Array[Transform3D] = []
+	for side in [-1.0, 1.0]:
+		for street_z in [-200.0, -120.0, -40.0, 40.0, 120.0, 200.0]:
+			var sign_x: float = side * 9.05
+			poles.append(Transform3D(Basis(), Vector3(sign_x, 1.32, street_z)))
+			panels.append(Transform3D(Basis(), Vector3(sign_x, 2.35, street_z)))
+			accents.append(Transform3D(Basis(), Vector3(sign_x, 2.66, street_z)))
+	# Smaller district direction boards at the four main north-south avenue junctions.
+	for road_x in [-160.0, -80.0, 80.0, 160.0]:
+		for street_z in [-160.0, 0.0, 160.0]:
+			var sign_z: float = street_z + 9.1
+			poles.append(Transform3D(Basis(), Vector3(road_x + 8.9, 1.32, sign_z)))
+			panels.append(Transform3D(Basis(), Vector3(road_x + 8.9, 2.35, sign_z)))
+			accents.append(Transform3D(Basis(), Vector3(road_x + 8.9, 2.66, sign_z)))
+	_add_mesh_multimesh("Roadside_Sign_Poles", pole_mesh, pole_material, poles)
+	_add_mesh_multimesh("Roadside_Direction_Boards", sign_mesh, sign_material, panels)
+	_add_mesh_multimesh("Roadside_Sign_Accent_Strips", accent_mesh, accent_material, accents)
+
+	# Raised reflective lane studs catch headlights without adding physics bodies.
+	var reflector_mesh := BoxMesh.new()
+	reflector_mesh.size = Vector3(0.24, 0.035, 0.12)
+	var reflector_material := StandardMaterial3D.new()
+	reflector_material.albedo_color = Color(0.82, 0.78, 0.58)
+	reflector_material.metallic = 0.42
+	reflector_material.roughness = 0.24
+	var reflectors: Array[Transform3D] = []
+	for road_z in [-160.0, -80.0, 0.0, 80.0, 160.0]:
+		for x in range(-232, 233, 24):
+			if absf(float(x)) > 14.0:
+				reflectors.append(Transform3D(Basis(), Vector3(float(x), 0.115, road_z + 2.1)))
+				reflectors.append(Transform3D(Basis(), Vector3(float(x), 0.115, road_z - 2.1)))
+	for road_x in [-160.0, -80.0, 80.0, 160.0]:
+		for z in range(-232, 233, 24):
+			if absf(float(z)) > 14.0:
+				reflectors.append(Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(road_x + 2.1, 0.115, float(z))))
+				reflectors.append(Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(road_x - 2.1, 0.115, float(z))))
+	_add_mesh_multimesh("Reflective_Road_Studs", reflector_mesh, reflector_material, reflectors)
+	print("Roadside realism: 24 directional signboards and %d reflective lane studs instanced" % reflectors.size())
 
 func _build_city_details() -> void:
 	# Sidewalks and pedestrian markings around the main avenue.
