@@ -22,6 +22,7 @@ var cockpit_wheel_fallback_root: Node3D
 var wheel_nodes: Array[MeshInstance3D] = []
 var front_wheels: Array[MeshInstance3D] = []
 var visual_steer := 0.0
+var steering_input_state := 0.0
 var previous_speed := 0.0
 var yaw_rate_state := 0.0
 var steering_wheel_visual: MeshInstance3D
@@ -63,6 +64,8 @@ func _ready() -> void:
 	print("Chassis response: suspension-driven body heave, pitch and roll")
 	print("Fuel simulation: 55L tank, distance-based 11-18L/100km use, idle burn and empty-tank cutoff")
 	_validate_ackermann_geometry()
+	_validate_steering_response()
+	print("Steering response: rate-limited steering input with smooth return to center")
 
 func _exit_tree() -> void:
 	if is_instance_valid(engine_audio):
@@ -131,7 +134,8 @@ func _physics_process(delta: float) -> void:
 	var wheelbase: float = 2.65
 	var cg_to_front_axle: float = 1.25
 	var cg_to_rear_axle: float = wheelbase - cg_to_front_axle
-	var road_wheel_angle: float = steer_input * 0.35 * steering_factor
+	steering_input_state = _calculate_steering_response(steering_input_state, steer_input, delta)
+	var road_wheel_angle: float = steering_input_state * 0.35 * steering_factor
 
 	# Two-axle bicycle dynamics: calculate front and rear slip angles separately,
 	# then resolve lateral tyre forces and their yaw moment around the vehicle CG.
@@ -196,7 +200,7 @@ func _physics_process(delta: float) -> void:
 	speed = -actual_local_velocity.z
 	var longitudinal_acceleration: float = (speed - previous_speed) / maxf(delta, 0.001)
 	previous_speed = speed
-	visual_steer = move_toward(visual_steer, steer_input, delta * 5.0)
+	visual_steer = move_toward(visual_steer, steering_input_state, 1.0 - exp(-10.0 * delta))
 	# Subtle chassis pitch and roll react to acceleration, braking and cornering.
 	var target_pitch: float = clampf(-longitudinal_acceleration * 0.0018, -0.035, 0.045)
 	var lateral_acceleration: float = speed * yaw_rate
@@ -277,6 +281,18 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(imported_steering_pivot):
 		imported_steering_pivot.rotation.z = visual_steer * 1.9
 
+
+func _calculate_steering_response(current: float, target: float, delta: float) -> float:
+	return move_toward(current, target, maxf(steering_speed, 0.1) * delta)
+
+func _validate_steering_response() -> void:
+	var first_step := _calculate_steering_response(0.0, 1.0, 0.1)
+	var second_step := _calculate_steering_response(first_step, 1.0, 0.1)
+	var release_step := _calculate_steering_response(second_step, 0.0, 0.1)
+	if first_step <= 0.0 or first_step >= 1.0 or second_step <= first_step or release_step >= second_step or release_step < 0.0:
+		push_error("Steering response test failed: input ramp or return-to-center is not gradual")
+	else:
+		print("Steering response test passed: gradual input ramp and controlled return to center")
 
 func _calculate_ackermann_angle(steering_angle: float, lateral_offset: float, wheelbase: float, track: float) -> float:
 	if absf(steering_angle) <= 0.001:
