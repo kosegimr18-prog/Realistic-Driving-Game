@@ -13,6 +13,14 @@ var city_model_count := 0
 var traffic_model_count := 0
 var city_model_scenes: Dictionary = {}
 var asphalt_material: StandardMaterial3D
+var traffic_signal_clock := 0.0
+var traffic_ns_green := true
+var ns_red_lamps: Array[MeshInstance3D] = []
+var ns_amber_lamps: Array[MeshInstance3D] = []
+var ns_green_lamps: Array[MeshInstance3D] = []
+var ew_red_lamps: Array[MeshInstance3D] = []
+var ew_amber_lamps: Array[MeshInstance3D] = []
+var ew_green_lamps: Array[MeshInstance3D] = []
 
 func _exit_tree() -> void:
 	# City GLBs are loaded without the global resource cache; release our scene refs on exit.
@@ -22,12 +30,14 @@ func _ready() -> void:
 	randomize()
 	_setup_input()
 	_build_environment()
+	_build_traffic_signals()
 	_build_traffic()
 	_build_car()
 	_build_camera()
 	_build_hud()
 
 func _process(delta: float) -> void:
+	_update_traffic_signals(delta)
 	_update_traffic(delta)
 	if is_instance_valid(car) and is_instance_valid(camera):
 		if camera_mode == 1:
@@ -287,6 +297,97 @@ func _add_box_multimesh(node_name: String, box_size: Vector3, color: Color, tran
 	multi_instance.material_override = material
 	add_child(multi_instance)
 
+func _build_traffic_signals() -> void:
+	# Four corner-mounted signal heads control the central north-south avenue.
+	var ns_positions: Array[Vector3] = [Vector3(-7.1, 0.0, -7.1), Vector3(7.1, 0.0, 7.1)]
+	var ew_positions: Array[Vector3] = [Vector3(7.1, 0.0, -7.1), Vector3(-7.1, 0.0, 7.1)]
+	for position in ns_positions:
+		_add_traffic_signal_head(position, true)
+	for position in ew_positions:
+		_add_traffic_signal_head(position, false)
+	_update_traffic_signal_lamps()
+
+func _add_traffic_signal_head(base_position: Vector3, controls_north_south: bool) -> void:
+	var pole := MeshInstance3D.new()
+	var pole_mesh := CylinderMesh.new()
+	pole_mesh.top_radius = 0.065
+	pole_mesh.bottom_radius = 0.095
+	pole_mesh.height = 4.0
+	pole.mesh = pole_mesh
+	var pole_material := StandardMaterial3D.new()
+	pole_material.albedo_color = Color(0.11, 0.13, 0.15)
+	pole_material.metallic = 0.72
+	pole_material.roughness = 0.38
+	pole.material_override = pole_material
+	pole.position = base_position + Vector3(0.0, 2.0, 0.0)
+	add_child(pole)
+
+	var head := MeshInstance3D.new()
+	var head_mesh := BoxMesh.new()
+	head_mesh.size = Vector3(0.48, 0.92, 0.3)
+	head.mesh = head_mesh
+	var head_material := StandardMaterial3D.new()
+	head_material.albedo_color = Color(0.035, 0.04, 0.045)
+	head_material.roughness = 0.82
+	head.material_override = head_material
+	head.position = base_position + Vector3(0.0, 4.25, 0.0)
+	add_child(head)
+
+	var red_lamp := _create_traffic_lamp(base_position + Vector3(0.0, 4.54, 0.17), Color(1.0, 0.035, 0.02))
+	var amber_lamp := _create_traffic_lamp(base_position + Vector3(0.0, 4.25, 0.17), Color(1.0, 0.48, 0.025))
+	var green_lamp := _create_traffic_lamp(base_position + Vector3(0.0, 3.96, 0.17), Color(0.05, 1.0, 0.18))
+	if controls_north_south:
+		ns_red_lamps.append(red_lamp)
+		ns_amber_lamps.append(amber_lamp)
+		ns_green_lamps.append(green_lamp)
+	else:
+		ew_red_lamps.append(red_lamp)
+		ew_amber_lamps.append(amber_lamp)
+		ew_green_lamps.append(green_lamp)
+
+func _create_traffic_lamp(lamp_position: Vector3, lamp_color: Color) -> MeshInstance3D:
+	var lamp := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.115
+	sphere.height = 0.23
+	sphere.radial_segments = 12
+	sphere.rings = 6
+	lamp.mesh = sphere
+	var material := StandardMaterial3D.new()
+	material.albedo_color = lamp_color
+	material.emission_enabled = true
+	material.emission = lamp_color
+	material.emission_energy_multiplier = 1.15
+	lamp.material_override = material
+	lamp.position = lamp_position
+	lamp.visible = false
+	add_child(lamp)
+	return lamp
+
+func _update_traffic_signals(delta: float) -> void:
+	traffic_signal_clock = fposmod(traffic_signal_clock + delta, 36.0)
+	var ns_state := 2 # 0 red, 1 amber, 2 green
+	var ew_state := 0
+	if traffic_signal_clock >= 15.0 and traffic_signal_clock < 18.0:
+		ns_state = 1
+	elif traffic_signal_clock >= 18.0 and traffic_signal_clock < 33.0:
+		ns_state = 0
+		ew_state = 2
+	elif traffic_signal_clock >= 33.0:
+		ns_state = 0
+		ew_state = 1
+	traffic_ns_green = ns_state == 2
+	_set_traffic_lamp_state(ns_red_lamps, ns_amber_lamps, ns_green_lamps, ns_state)
+	_set_traffic_lamp_state(ew_red_lamps, ew_amber_lamps, ew_green_lamps, ew_state)
+
+func _set_traffic_lamp_state(red_lamps: Array[MeshInstance3D], amber_lamps: Array[MeshInstance3D], green_lamps: Array[MeshInstance3D], state: int) -> void:
+	for lamp in red_lamps:
+		lamp.visible = state == 0
+	for lamp in amber_lamps:
+		lamp.visible = state == 1
+	for lamp in green_lamps:
+		lamp.visible = state == 2
+
 func _build_traffic() -> void:
 	var traffic_scene := load("res://assets/vehicles/spectral_gt_rs_game_ready.glb") as PackedScene
 	var paint_colors: Array[Color] = [
@@ -381,7 +482,14 @@ func _update_traffic(delta: float) -> void:
 		return
 	for i in range(traffic_cars.size()):
 		var vehicle := traffic_cars[i]
-		vehicle.position.z += traffic_speeds[i] * delta
+		var next_z: float = vehicle.position.z + traffic_speeds[i] * delta
+		# Stop at the approach line on red or amber, then resume smoothly on green.
+		if not traffic_ns_green:
+			if traffic_speeds[i] > 0.0 and vehicle.position.z <= -8.0 and next_z > -8.0:
+				next_z = -8.0
+			elif traffic_speeds[i] < 0.0 and vehicle.position.z >= 8.0 and next_z < 8.0:
+				next_z = 8.0
+		vehicle.position.z = next_z
 		if traffic_speeds[i] > 0.0 and vehicle.position.z > car.global_position.z + 40.0:
 			vehicle.position.z = car.global_position.z - randf_range(180.0, 300.0)
 		elif traffic_speeds[i] < 0.0 and vehicle.position.z < car.global_position.z - 300.0:
