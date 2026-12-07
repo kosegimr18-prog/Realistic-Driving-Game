@@ -88,7 +88,7 @@ func _make_box(pos: Vector3, size: Vector3, color: Color, solid: bool) -> void:
 func _build_car() -> void:
 	car = CharacterBody3D.new()
 	car.set_script(CAR_SCRIPT)
-	car.position = Vector3(0, 1.0, 25)
+	car.position = Vector3(0, -0.21, 25)
 	car.name = "PlayerCar"
 	add_child(car)
 
