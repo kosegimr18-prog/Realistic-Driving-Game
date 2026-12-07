@@ -304,7 +304,7 @@ func _collect_named_wheel_parts(root: Node, prefix: String, result: Array[MeshIn
 		_collect_named_wheel_parts(child, prefix, result)
 
 func _build_imported_steering_rig(root: Node3D) -> void:
-	var wheel := _find_mesh_by_name_fragment(root, "steering_wheel")
+	var wheel := _find_mesh_by_name_fragment(root, "steering")
 	if wheel == null:
 		print("Imported steering-wheel mesh is not exposed as a separate node; using the visible in-game cockpit wheel.")
 		return
@@ -338,7 +338,7 @@ func _find_mesh_by_name_fragment(root: Node, fragment: String) -> MeshInstance3D
 func _collect_steering_parts(root: Node, result: Array[MeshInstance3D]) -> void:
 	for child in root.get_children():
 		var node_name := child.name.to_lower()
-		if child is MeshInstance3D and ("steering_wheel" in node_name or node_name == "wheel_hub" or node_name.begins_with("wheel_spoke_")):
+		if child is MeshInstance3D and (node_name == "steering" or "steering_wheel" in node_name or node_name == "wheel_hub" or node_name.begins_with("wheel_spoke_")):
 			result.append(child as MeshInstance3D)
 		_collect_steering_parts(child, result)
 
