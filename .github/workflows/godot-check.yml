@@ -188,6 +188,14 @@ jobs:
             echo "Reverse lamp visual setup did not initialize."
             exit 1
           fi
+          if ! grep -F "Turn indicator logic test passed: left/right steering selects the matching indicator side and neutral steering switches both off" runtime-check.log; then
+            echo "Turn indicator direction validation failed."
+            exit 1
+          fi
+          if ! grep -F "Turn indicators: four amber lamps blink on the selected steering side" runtime-check.log; then
+            echo "Turn indicator scene setup did not initialize."
+            exit 1
+          fi
           if ! grep -F "Drift yaw recovery test passed: handbrake rear-grip loss allows rotation and restored grip progressively settles yaw" runtime-check.log; then
             echo "Drift yaw recovery validation failed."
             exit 1
