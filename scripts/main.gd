@@ -18,6 +18,10 @@ var mission_targets: Array[Vector3] = [Vector3(0.0, 0.0, -120.0), Vector3(80.0, 
 var mission_names: Array[String] = ["Downtown delivery", "East district delivery", "West district delivery"]
 var mission_index := 0
 var player_money := 1000
+var has_saved_game := false
+var loaded_car_position := Vector3(0.0, -0.21, 25.0)
+var loaded_car_rotation_y := 0.0
+var save_elapsed := 0.0
 var traffic_cars: Array[Node3D] = []
 var traffic_speeds: Array[float] = []
 var traffic_current_speeds: Array[float] = []
@@ -58,10 +62,13 @@ var pedestrian_phases: Array[float] = []
 func _exit_tree() -> void:
 	# City GLBs are loaded without the global resource cache; release our scene refs on exit.
 	city_model_scenes.clear()
+	if is_instance_valid(car):
+		_save_game()
 
 func _ready() -> void:
 	randomize()
 	_setup_input()
+	_load_game()
 	_build_environment()
 	_build_weather_system()
 	print("Weather system: GPU rain particles and wet-road grip response")
@@ -70,6 +77,11 @@ func _ready() -> void:
 	_build_pedestrians()
 	_build_traffic()
 	_build_car()
+	if has_saved_game:
+		car.position = loaded_car_position
+		car.rotation.y = loaded_car_rotation_y
+		car.set("fuel_liters", clampf(float(_loaded_value("vehicle", "fuel_liters", 55.0)), 0.0, 55.0))
+		car.set("vehicle_damage", clampf(float(_loaded_value("vehicle", "damage", 0.0)), 0.0, 100.0))
 	_build_camera()
 	_build_hud()
 	_build_mission_system()
@@ -84,6 +96,10 @@ func _process(delta: float) -> void:
 	_update_pedestrians(delta)
 	_update_traffic(delta)
 	_update_missions()
+	save_elapsed += delta
+	if save_elapsed >= 15.0:
+		save_elapsed = 0.0
+		_save_game()
 	if is_instance_valid(car) and is_instance_valid(camera):
 		if is_instance_valid(rain_particles):
 			rain_particles.global_position = car.global_position + Vector3(0.0, 11.0, 0.0)
@@ -1025,6 +1041,7 @@ func _refuel_vehicle() -> void:
 		return
 	player_money -= refuel_cost
 	car.set("fuel_liters", 55.0)
+	_save_game()
 	print("Vehicle refuelled at gas station: tank restored to 55L | cost $", refuel_cost)
 
 func _repair_vehicle() -> void:
@@ -1039,7 +1056,41 @@ func _repair_vehicle() -> void:
 	player_money -= repair_cost
 	car.set("vehicle_damage", 0.0)
 	car.set("speed", 0.0)
+	_save_game()
 	print("Vehicle repaired at dealership: condition restored to 100% | cost $", repair_cost)
+
+func _loaded_value(section: String, key: String, fallback: Variant) -> Variant:
+	var config := ConfigFile.new()
+	if config.load("user://career_save.cfg") != OK:
+		return fallback
+	return config.get_value(section, key, fallback)
+
+func _load_game() -> void:
+	var config := ConfigFile.new()
+	var result := config.load("user://career_save.cfg")
+	if result != OK:
+		print("Career save system: new profile created; autosave every 15 seconds")
+		return
+	has_saved_game = true
+	player_money = maxi(0, int(config.get_value("career", "money", 1000)))
+	mission_index = clampi(int(config.get_value("career", "mission_index", 0)), 0, mission_targets.size() - 1)
+	loaded_car_position = config.get_value("vehicle", "position", Vector3(0.0, -0.21, 25.0))
+	loaded_car_rotation_y = float(config.get_value("vehicle", "rotation_y", 0.0))
+	print("Career save system: profile restored with cash, mission progress, fuel, damage and vehicle location")
+
+func _save_game() -> void:
+	if not is_instance_valid(car):
+		return
+	var config := ConfigFile.new()
+	config.set_value("career", "money", player_money)
+	config.set_value("career", "mission_index", mission_index)
+	config.set_value("vehicle", "fuel_liters", float(car.get("fuel_liters")))
+	config.set_value("vehicle", "damage", float(car.get("vehicle_damage")))
+	config.set_value("vehicle", "position", car.position)
+	config.set_value("vehicle", "rotation_y", car.rotation.y)
+	var result := config.save("user://career_save.cfg")
+	if result != OK:
+		push_warning("Career save failed with error code: %d" % result)
 
 func _build_mission_system() -> void:
 	mission_marker = MeshInstance3D.new()
@@ -1069,6 +1120,7 @@ func _update_missions() -> void:
 		player_money += 350
 		print("Delivery completed: ", mission_names[mission_index], " | reward $350")
 		mission_index = (mission_index + 1) % mission_targets.size()
+		_save_game()
 		mission_marker.global_position = mission_targets[mission_index] + Vector3(0.0, 1.9, 0.0)
 
 func _make_touch_button(layer: CanvasLayer, caption: String, offset: Vector2, size: Vector2, action: String) -> void:
