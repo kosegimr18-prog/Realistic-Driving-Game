@@ -94,7 +94,9 @@ func _ready() -> void:
 	_validate_chase_look_ahead()
 	_validate_camera_rotation_smoothing()
 	_validate_camera_obstruction_distance()
+	_validate_camera_obstruction_response()
 	print("Chase camera collision avoidance: ray query shortens the camera arm before nearby geometry")
+	print("Chase camera obstruction response: snap inward immediately and ease outward after clearance")
 	_apply_graphics_quality()
 	print("Weather system: selectable sunny, cloudy, rain, fog and storm presets")
 	print("Graphics settings: four runtime quality presets with shadow, fog and particle scaling")
@@ -152,7 +154,14 @@ func _process(delta: float) -> void:
 			var desired_camera_position := car.global_position + car.global_transform.basis * camera_offset
 			var safe_camera_position := _resolve_camera_obstruction(camera_focus, desired_camera_position)
 			var follow_speed: float = 4.0 + minf(abs(float(car.get("speed"))) * 0.035, 1.5)
-			camera.global_position = camera.global_position.lerp(safe_camera_position, 1.0 - exp(-follow_speed * delta))
+			var obstruction_detected := safe_camera_position.distance_to(desired_camera_position) > 0.05
+			var current_arm_length := camera_focus.distance_to(camera.global_position)
+			var safe_arm_length := camera_focus.distance_to(safe_camera_position)
+			if obstruction_detected and _should_snap_camera_inward(current_arm_length, safe_arm_length):
+				# Never let smoothing leave the camera behind a wall; only outward recovery is eased.
+				camera.global_position = safe_camera_position
+			else:
+				camera.global_position = camera.global_position.lerp(safe_camera_position, 1.0 - exp(-follow_speed * delta))
 			var chase_look_ahead := _calculate_chase_look_ahead(float(car.get("speed")))
 			var chase_look_target := car.global_position + Vector3(0.0, 1.0, 0.0) + car.global_transform.basis * Vector3(0.0, 0.0, -chase_look_ahead)
 			_smooth_camera_look_at(chase_look_target, delta, 8.0)
@@ -1547,6 +1556,18 @@ func _validate_camera_obstruction_distance() -> void:
 		push_error("Camera obstruction distance test failed: camera must keep a safety margin and avoid crossing the focus point")
 	else:
 		print("Camera obstruction distance test passed: collision response keeps a safe margin and minimum viewing distance")
+
+func _should_snap_camera_inward(current_distance: float, safe_distance: float) -> bool:
+	return safe_distance < current_distance - 0.05
+
+func _validate_camera_obstruction_response() -> void:
+	var snap_needed := _should_snap_camera_inward(10.0, 3.0)
+	var no_snap_needed := _should_snap_camera_inward(3.0, 3.02)
+	var equal_distance := _should_snap_camera_inward(3.0, 3.0)
+	if not snap_needed or no_snap_needed or equal_distance:
+		push_error("Camera obstruction response test failed: inward correction must be immediate while outward recovery remains smooth")
+	else:
+		print("Camera obstruction response test passed: camera snaps inward before clipping and eases outward after clearance")
 
 func _resolve_camera_obstruction(focus_position: Vector3, desired_position: Vector3) -> Vector3:
 	if not is_instance_valid(car):
