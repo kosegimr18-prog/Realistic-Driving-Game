@@ -240,6 +240,7 @@ func _build_environment() -> void:
 	_build_city_details()
 	_build_street_furniture()
 	_build_bus_stops()
+	_build_shopfronts()
 	_build_roadside_signage()
 	_build_city_grid()
 
@@ -516,6 +517,96 @@ func _build_bus_stops() -> void:
 	_add_mesh_multimesh("Bus_Stop_Ad_Panels", ad_mesh, ad_material, ad_panels)
 	print("Boulevard bus stops: 4 shelters with glass, steel frames, benches and lit panels")
 
+
+func _build_shopfronts() -> void:
+	var shop_names: Array[String] = ["MARKET", "CAFE", "PHARMACY", "GROCERY", "AUTO PARTS", "BAKERY", "ELECTRONICS", "FLOWERS", "RESTAURANT", "BOOKS", "FASHION", "MINI MART"]
+	var facade_colors: Array[Color] = [Color(0.24, 0.29, 0.34), Color(0.35, 0.22, 0.16), Color(0.18, 0.29, 0.27), Color(0.34, 0.28, 0.18), Color(0.2, 0.25, 0.34), Color(0.36, 0.2, 0.18)]
+	var glass_material := StandardMaterial3D.new()
+	glass_material.albedo_color = Color(0.035, 0.09, 0.12, 0.82)
+	glass_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass_material.metallic = 0.22
+	glass_material.roughness = 0.16
+	var trim_material := StandardMaterial3D.new()
+	trim_material.albedo_color = Color(0.12, 0.14, 0.16)
+	trim_material.metallic = 0.72
+	trim_material.roughness = 0.38
+	var sign_material := StandardMaterial3D.new()
+	sign_material.albedo_color = Color(0.035, 0.09, 0.13)
+	sign_material.metallic = 0.28
+	var awning_material := StandardMaterial3D.new()
+	awning_material.albedo_color = Color(0.68, 0.16, 0.09)
+	var shop_count := 0
+	for side in [-1.0, 1.0]:
+		for shop_index in range(6):
+			var shop_root := Node3D.new()
+			shop_root.name = "Street_Shop_%02d" % shop_count
+			shop_root.position = Vector3(side * 13.2, 0.0, [-190.0, -125.0, -45.0, 45.0, 125.0, 190.0][shop_index])
+			var shell := MeshInstance3D.new()
+			var shell_mesh := BoxMesh.new()
+			shell_mesh.size = Vector3(4.6, 3.35, 8.2)
+			shell.mesh = shell_mesh
+			shell.position.y = 1.68
+			var shell_material := StandardMaterial3D.new()
+			shell_material.albedo_color = facade_colors[shop_index]
+			shell_material.roughness = 0.84
+			shell.material_override = shell_material
+			shop_root.add_child(shell)
+			var glazing := MeshInstance3D.new()
+			var glazing_mesh := BoxMesh.new()
+			glazing_mesh.size = Vector3(0.08, 1.82, 5.15)
+			glazing.mesh = glazing_mesh
+			glazing.position = Vector3(-side * 2.34, 1.35, 0.0)
+			glazing.material_override = glass_material
+			shop_root.add_child(glazing)
+			var door := MeshInstance3D.new()
+			var door_mesh := BoxMesh.new()
+			door_mesh.size = Vector3(0.1, 2.05, 1.05)
+			door.mesh = door_mesh
+			door.position = Vector3(-side * 2.4, 1.08, side * 2.75)
+			door.material_override = trim_material
+			shop_root.add_child(door)
+			var awning := MeshInstance3D.new()
+			var awning_mesh := BoxMesh.new()
+			awning_mesh.size = Vector3(1.15, 0.2, 6.35)
+			awning.mesh = awning_mesh
+			awning.position = Vector3(-side * 2.72, 2.42, 0.0)
+			awning.material_override = awning_material
+			shop_root.add_child(awning)
+			var sign_panel := MeshInstance3D.new()
+			var sign_mesh := BoxMesh.new()
+			sign_mesh.size = Vector3(0.16, 0.72, 6.0)
+			sign_panel.mesh = sign_mesh
+			sign_panel.position = Vector3(-side * 2.36, 3.0, 0.0)
+			sign_panel.material_override = sign_material
+			shop_root.add_child(sign_panel)
+			var sign_text := Label3D.new()
+			sign_text.name = "Shop_Name_Sign"
+			sign_text.text = shop_names[shop_count]
+			sign_text.position = Vector3(-side * 2.465, 3.0, 0.0)
+			sign_text.rotation.y = -PI / 2.0 if side > 0.0 else PI / 2.0
+			sign_text.font_size = 48
+			sign_text.pixel_size = 0.004
+			sign_text.outline_size = 6
+			sign_text.modulate = Color(1.0, 0.86, 0.48)
+			sign_text.outline_modulate = Color(0.015, 0.025, 0.035)
+			sign_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			sign_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			shop_root.add_child(sign_text)
+			var sign_glow := MeshInstance3D.new()
+			var glow_mesh := BoxMesh.new()
+			glow_mesh.size = Vector3(0.04, 0.055, 5.5)
+			sign_glow.mesh = glow_mesh
+			sign_glow.position = Vector3(-side * 2.48, 2.58, 0.0)
+			var glow_material := StandardMaterial3D.new()
+			glow_material.albedo_color = Color(1.0, 0.62, 0.22)
+			glow_material.emission_enabled = true
+			glow_material.emission = Color(1.0, 0.36, 0.08)
+			glow_material.emission_energy_multiplier = 1.4
+			sign_glow.material_override = glow_material
+			shop_root.add_child(sign_glow)
+			add_child(shop_root)
+			shop_count += 1
+	print("Commercial street frontage: 12 storefronts with glazed entrances, awnings, illuminated shop signs and named businesses")
 
 func _build_roadside_signage() -> void:
 	# Directional street-name boards and bus-stop markers make intersections readable at driving speed.
