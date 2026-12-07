@@ -1,16 +1,18 @@
 extends CharacterBody3D
 class_name DrivingCar
 
-@export var acceleration := 22.0
-@export var braking := 34.0
-@export var max_speed := 34.0
-@export var reverse_speed := 10.0
-@export var steering_speed := 1.65
-@export var grip := 5.5
+@export var acceleration := 20.0
+@export var braking := 32.0
+@export var max_speed := 38.0
+@export var reverse_speed := 9.0
+@export var steering_speed := 1.55
+@export var grip := 6.0
 
-var throttle := 0.0
-var steer := 0.0
 var speed := 0.0
+var gas_pressed := false
+var brake_pressed := false
+var left_pressed := false
+var right_pressed := false
 var visual_root: Node3D
 
 func _ready() -> void:
@@ -19,27 +21,33 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	var forward_input := Input.get_action_strength("accelerate") - Input.get_action_strength("brake")
 	var steer_input := Input.get_action_strength("steer_left") - Input.get_action_strength("steer_right")
-	if abs(throttle) > 0.01:
-		forward_input = throttle
-	if abs(steer) > 0.01:
-		steer_input = steer
+	if gas_pressed:
+		forward_input = 1.0
+	elif brake_pressed:
+		forward_input = -1.0
+	if left_pressed:
+		steer_input = 1.0
+	elif right_pressed:
+		steer_input = -1.0
 
 	if forward_input > 0.0:
 		speed = move_toward(speed, max_speed * forward_input, acceleration * delta)
 	elif forward_input < 0.0:
-		if speed > 1.0:
+		if speed > 0.8:
 			speed = move_toward(speed, 0.0, braking * delta)
 		else:
-			speed = move_toward(speed, -reverse_speed * abs(forward_input), acceleration * 0.65 * delta)
+			speed = move_toward(speed, -reverse_speed * abs(forward_input), acceleration * 0.55 * delta)
 	else:
-		speed = move_toward(speed, 0.0, 5.0 * delta)
+		speed = move_toward(speed, 0.0, 4.5 * delta)
 
-	var steer_factor := clamp(abs(speed) / 7.0, 0.18, 1.0)
-	rotate_y(steer_input * steering_speed * steer_factor * delta * sign(speed if abs(speed) > 0.2 else 1.0))
+	var steer_factor := clamp(abs(speed) / 8.0, 0.12, 1.0)
+	if abs(speed) > 0.15:
+		rotate_y(steer_input * steering_speed * steer_factor * delta * sign(speed))
 
 	var forward := -global_transform.basis.z
-	velocity.x = move_toward(velocity.x, forward.x * speed, grip * delta * max(abs(speed) / 8.0, 0.4))
-	velocity.z = move_toward(velocity.z, forward.z * speed, grip * delta * max(abs(speed) / 8.0, 0.4))
+	var traction := grip * delta * clamp(abs(speed) / 7.0, 0.25, 1.5)
+	velocity.x = move_toward(velocity.x, forward.x * speed, traction)
+	velocity.z = move_toward(velocity.z, forward.z * speed, traction)
 	velocity.y -= 22.0 * delta
 	move_and_slide()
 	if is_on_floor():
@@ -61,9 +69,9 @@ func _build_vehicle() -> void:
 	body.mesh = body_mesh
 	body.position.y = 0.85
 	var paint := StandardMaterial3D.new()
-	paint.albedo_color = Color(0.08, 0.28, 0.78)
-	paint.metallic = 0.55
-	paint.roughness = 0.28
+	paint.albedo_color = Color(0.035, 0.22, 0.72)
+	paint.metallic = 0.62
+	paint.roughness = 0.24
 	body.material_override = paint
 	visual_root.add_child(body)
 
@@ -73,7 +81,7 @@ func _build_vehicle() -> void:
 	cabin.mesh = cabin_mesh
 	cabin.position = Vector3(0, 1.48, 0.25)
 	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.055, 0.12, 0.17, 0.82)
+	glass.albedo_color = Color(0.035, 0.09, 0.14, 0.9)
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	cabin.material_override = glass
 	visual_root.add_child(cabin)
@@ -89,13 +97,27 @@ func _build_vehicle() -> void:
 			wheel.rotation.z = PI / 2.0
 			wheel.position = Vector3(x, 0.42, z)
 			var rubber := StandardMaterial3D.new()
-			rubber.albedo_color = Color(0.025, 0.025, 0.03)
+			rubber.albedo_color = Color(0.018, 0.018, 0.02)
 			wheel.material_override = rubber
 			visual_root.add_child(wheel)
 
+	for x in [-0.62, 0.62]:
+		var lamp := MeshInstance3D.new()
+		var lamp_mesh := BoxMesh.new()
+		lamp_mesh.size = Vector3(0.28, 0.16, 0.08)
+		lamp.mesh = lamp_mesh
+		lamp.position = Vector3(x, 0.95, -2.02)
+		var glow := StandardMaterial3D.new()
+		glow.albedo_color = Color(1.0, 0.82, 0.42)
+		glow.emission_enabled = true
+		glow.emission = Color(1.0, 0.68, 0.25)
+		glow.emission_energy_multiplier = 1.2
+		lamp.material_override = glow
+		visual_root.add_child(lamp)
+
 func set_control(action: String, pressed: bool) -> void:
 	match action:
-		"accelerate": throttle = 1.0 if pressed else 0.0
-		"brake": throttle = -1.0 if pressed else 0.0
-		"steer_left": steer = 1.0 if pressed else 0.0
-		"steer_right": steer = -1.0 if pressed else 0.0
+		"accelerate": gas_pressed = pressed
+		"brake": brake_pressed = pressed
+		"steer_left": left_pressed = pressed
+		"steer_right": right_pressed = pressed
