@@ -24,8 +24,8 @@ var steering_wheel_visual: MeshInstance3D
 var brake_lamp_materials: Array[StandardMaterial3D] = []
 var engine_audio: AudioStreamPlayer3D
 var engine_rpm := 900.0
-var imported_wheel_nodes: Array[MeshInstance3D] = []
-var imported_front_wheels: Array[MeshInstance3D] = []
+var imported_wheel_paths: Array[NodePath] = []
+var imported_front_wheel_paths: Array[NodePath] = []
 
 func _ready() -> void:
 	_build_vehicle()
@@ -34,8 +34,8 @@ func _exit_tree() -> void:
 	if is_instance_valid(engine_audio):
 		engine_audio.stop()
 		engine_audio.stream = null
-	imported_wheel_nodes.clear()
-	imported_front_wheels.clear()
+	imported_wheel_paths.clear()
+	imported_front_wheel_paths.clear()
 	wheel_nodes.clear()
 	front_wheels.clear()	
 
@@ -102,10 +102,16 @@ func _physics_process(delta: float) -> void:
 		wheel.rotate_x(-speed * delta / 0.38)
 	for wheel in front_wheels:
 		wheel.rotation.y = -visual_steer * 0.32
-	for wheel in imported_wheel_nodes:
-		wheel.rotate_object_local(Vector3(0.0, 0.0, 1.0), -speed * delta / 0.36)
-	for wheel in imported_front_wheels:
-		wheel.rotate_y(-visual_steer * 0.32)
+	var imported_root := visual_root.get_node_or_null("CC0_Realistic_Vehicle")
+	if imported_root != null:
+		for wheel_path in imported_wheel_paths:
+			var wheel := imported_root.get_node_or_null(wheel_path) as Node3D
+			if is_instance_valid(wheel):
+				wheel.rotate_object_local(Vector3(0.0, 0.0, 1.0), -speed * delta / 0.36)
+		for wheel_path in imported_front_wheel_paths:
+			var front_wheel := imported_root.get_node_or_null(wheel_path) as Node3D
+			if is_instance_valid(front_wheel):
+				front_wheel.rotate_y(-visual_steer * 0.32)
 
 func _build_vehicle() -> void:
 	var collider := CollisionShape3D.new()
@@ -217,12 +223,12 @@ func _load_imported_vehicle() -> void:
 	if imported_vehicle == null:
 		push_warning("Imported vehicle root is not Node3D; using the built-in fallback car.")
 		return
-	imported_wheel_nodes.clear()
-	imported_front_wheels.clear()
+	imported_wheel_paths.clear()
+	imported_front_wheel_paths.clear()
 	_collect_imported_wheels(imported_vehicle)
 	for fallback_part in visual_root.get_children():
 		if fallback_part is VisualInstance3D:
-			if fallback_part in wheel_nodes and imported_wheel_nodes.is_empty():
+			if fallback_part in wheel_nodes and imported_wheel_paths.is_empty():
 				(fallback_part as VisualInstance3D).visible = true
 			else:
 				(fallback_part as VisualInstance3D).visible = false
@@ -231,16 +237,16 @@ func _load_imported_vehicle() -> void:
 	imported_vehicle.rotation.y = PI / 2.0
 	imported_vehicle.position.y = 0.21
 	visual_root.add_child(imported_vehicle)
-	print("Loaded CC0 vehicle model: ", MODEL_PATH, " | animated wheel meshes: ", imported_wheel_nodes.size())
+	print("Loaded CC0 vehicle model: ", MODEL_PATH, " | animated wheel meshes: ", imported_wheel_paths.size())
 
 func _collect_imported_wheels(root: Node) -> void:
 	for child in root.get_children():
 		var node_name := child.name.to_lower()
 		if child is MeshInstance3D and ("wheel" in node_name or "tire" in node_name or "tyre" in node_name):
-			var wheel_mesh := child as MeshInstance3D
-			imported_wheel_nodes.append(wheel_mesh)
+			var wheel_path := root.get_path_to(child)
+			imported_wheel_paths.append(wheel_path)
 			if "front" in node_name or "fl" in node_name or "fr" in node_name:
-				imported_front_wheels.append(wheel_mesh)
+				imported_front_wheel_paths.append(wheel_path)
 		_collect_imported_wheels(child)
 
 func _build_cockpit() -> void:
