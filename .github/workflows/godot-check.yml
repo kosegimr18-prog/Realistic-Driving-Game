@@ -204,6 +204,14 @@ jobs:
             echo "Chase camera collision avoidance did not initialize."
             exit 1
           fi
+          if ! grep -F "Visibility range test passed: distant imported meshes fade out with a controlled transition" runtime-check.log; then
+            echo "Imported mesh distance-fade validation failed."
+            exit 1
+          fi
+          if ! grep -F "City asset visibility: imported building meshes fade out beyond 360m with a 45m transition" runtime-check.log; then
+            echo "City building distance fading did not initialize."
+            exit 1
+          fi
           if ! grep -F "Reverse lamp logic test passed: rear white lights activate only in reverse" runtime-check.log; then
             echo "Reverse lamp state validation failed."
             exit 1
