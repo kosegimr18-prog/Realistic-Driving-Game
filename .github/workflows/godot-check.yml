@@ -195,3 +195,7 @@ jobs:
             echo "The vehicle collision damage system did not initialize."
             exit 1
           fi
+          if ! grep -F "Repair service: dealership proximity check, stationary-only repair and full condition restore" runtime-check.log; then
+            echo "The dealership repair service did not initialize."
+            exit 1
+          fi
