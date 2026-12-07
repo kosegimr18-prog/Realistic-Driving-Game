@@ -68,6 +68,7 @@ func _ready() -> void:
 	_validate_wheel_kinematics()
 	_validate_combined_tyre_grip()
 	_validate_fuel_consumption()
+	_validate_engine_rpm_response()
 	_validate_drift_yaw_recovery()
 	_validate_anti_roll_response()
 	print("Steering response: rate-limited steering input with smooth return to center")
@@ -241,16 +242,10 @@ func _physics_process(delta: float) -> void:
 		lamp_material.emission_energy_multiplier = 1.8 if brake_pressed or Input.get_action_strength("brake") > 0.1 or handbrake else 0.18
 	if not engine_audio_players.is_empty():
 		var throttle_amount := 1.0 if gas_pressed else Input.get_action_strength("accelerate")
-		var speed_mps := absf(speed)
-		# Five forward gear ratios create the characteristic RPM drop at each upshift.
-		var gear_limits: Array[float] = [8.0, 15.0, 22.0, 30.0, 38.0]
-		var gear_ratios: Array[float] = [4.0, 2.8, 2.0, 1.5, 1.15]
-		var gear_index := 0
-		while gear_index < gear_limits.size() - 1 and speed_mps > gear_limits[gear_index]:
-			gear_index += 1
-		var mechanical_rpm: float = 900.0 + speed_mps * gear_ratios[gear_index] * 95.0
-		var rev_rpm: float = 900.0 + throttle_amount * 3000.0
-		var target_rpm: float = clampf(maxf(mechanical_rpm, rev_rpm), 900.0, 5200.0)
+		# The brake control doubles as reverse throttle when the car is travelling backwards.
+		if speed < -0.5:
+			throttle_amount = maxf(throttle_amount, 1.0 if brake_pressed else Input.get_action_strength("brake"))
+		var target_rpm := _calculate_engine_target_rpm(speed, throttle_amount)
 		engine_rpm = move_toward(engine_rpm, target_rpm, (4200.0 if target_rpm > engine_rpm else 3000.0) * delta)
 		var rpm_ratio := clampf((engine_rpm - 900.0) / 4300.0, 0.0, 1.0)
 		var sample_position := rpm_ratio * float(engine_audio_players.size() - 1)
@@ -286,6 +281,31 @@ func _physics_process(delta: float) -> void:
 
 func _calculate_individual_wheel_speed(longitudinal_speed: float, yaw_rate: float, lateral_offset: float) -> float:
 	return longitudinal_speed + yaw_rate * lateral_offset
+
+func _calculate_engine_target_rpm(speed_value: float, throttle_amount: float) -> float:
+	var speed_mps := absf(speed_value)
+	# Five forward gear ratios approximate RPM drops as road speed rises through gears.
+	var gear_limits: Array[float] = [8.0, 15.0, 22.0, 30.0, 38.0]
+	var gear_ratios: Array[float] = [4.0, 2.8, 2.0, 1.5, 1.15]
+	var gear_index := 0
+	while gear_index < gear_limits.size() - 1 and speed_mps > gear_limits[gear_index]:
+		gear_index += 1
+	var mechanical_rpm: float = 900.0 + speed_mps * gear_ratios[gear_index] * 95.0
+	var rev_rpm: float = 900.0 + clampf(throttle_amount, 0.0, 1.0) * 3000.0
+	return clampf(maxf(mechanical_rpm, rev_rpm), 900.0, 5200.0)
+
+
+func _validate_engine_rpm_response() -> void:
+	var idle_rpm := _calculate_engine_target_rpm(0.0, 0.0)
+	var revved_rpm := _calculate_engine_target_rpm(0.0, 1.0)
+	var cruising_rpm := _calculate_engine_target_rpm(20.0, 0.0)
+	var reverse_rev_rpm := _calculate_engine_target_rpm(-4.0, 1.0)
+	var valid := is_equal_approx(idle_rpm, 900.0) and revved_rpm > idle_rpm and cruising_rpm > idle_rpm and reverse_rev_rpm > idle_rpm and revved_rpm <= 5200.0
+	if not valid:
+		push_error("Engine RPM response test failed: idle, throttle, cruising and reverse RPM targets must remain valid")
+	else:
+		print("Engine RPM response test passed: idle, throttle, speed and reverse inputs drive the layered engine sound target")
+
 
 func _calculate_fuel_consumption(speed_value: float, throttle_input: float, delta: float) -> float:
 	var engine_load := maxf(throttle_input, 0.0)
