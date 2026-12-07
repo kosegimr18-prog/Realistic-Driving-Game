@@ -4,14 +4,16 @@ A free Godot 4.4.1 driving-game prototype targeting Android.
 
 ## Current prototype features
 
-- Procedural test-road environment with lane markings, blockout buildings, trees and street lamps.
+- Connected multi-street city grid with cross streets, intersections, sidewalks, crosswalks and lane markings.
+- Thirty imported CC0 city-building and landmark instances, including Middle Eastern homes, glass office towers, apartment blocks, a gas station and a car dealership; assets are fetched during CI.
 - Player vehicle controller with acceleration, braking, reverse, steering, lateral grip and handbrake behavior.
 - Touch controls plus keyboard controls for desktop testing.
 - Three camera views: chase, cockpit and hood.
 - Basic cockpit layout, steering-wheel response and brake-light response on the fallback vehicle.
 - Six simple traffic vehicles and a live speed display in km/h.
 - City sidewalks, curbs, zebra crossings, stop lines, shopfronts and facade windows; repeated facade and road details are batched with MultiMesh for mobile efficiency.
-- A real recorded Ferrari 250 GTO engine sound, with playback pitch and volume responding to speed and throttle.
+- A real recorded Ferrari 250 GTO engine sound with smoothed simulated-RPM pitch and volume response to throttle and vehicle speed.
+- Imported vehicle wheel-mesh animation and front-wheel steering response.
 - Pinned CC0 1.0 vehicle asset fetched by GitHub Actions during validation and Android builds. When the asset is present, it replaces the primitive fallback visuals.
 
 ## Controls
@@ -35,4 +37,4 @@ The imported model is sourced from [spectral-gt-rs](https://github.com/JaronKBra
 
 ## Honest project status
 
-This remains an early playable prototype, not a finished realistic driving simulator. The imported vehicle is now part of the automated build path, but the project still needs visual inspection on an Android device, higher-quality world assets, more advanced vehicle physics, additional recorded engine layers for different car classes, environment audio, richer traffic behavior, and performance tuning. A successful CI export does not by itself mean the APK has been tested on a physical phone.
+This remains an early playable prototype, not a finished realistic driving simulator. The imported vehicle and city models are part of the automated build path, but the project still needs visual inspection on an Android device, improved vehicle physics and collision response, reliable multi-touch steering, better synchronized multi-layer engine audio, richer traffic behavior, pedestrians, weather and performance tuning. A successful CI export does not by itself mean the APK has been tested on a physical phone. A successful CI export does not by itself mean the APK has been tested on a physical phone.
