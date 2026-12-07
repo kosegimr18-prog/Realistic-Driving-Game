@@ -197,7 +197,7 @@ jobs:
           grep -F "Weather system: GPU rain particles and wet-road grip response" runtime-check.log
           grep -F "Vehicle damage system: impact-based condition, reduced engine power, braking and tyre grip" runtime-check.log
           grep -F "Repair service: dealership proximity check, stationary-only repair and full condition restore" runtime-check.log
-          grep -F "Fuel simulation: 55L tank, throttle and speed-based consumption, engine cutoff when empty" runtime-check.log
+          grep -F "Fuel simulation: 55L tank, distance-based 11-18L/100km use, idle burn and empty-tank cutoff" runtime-check.log
           grep -F "Fuel station service: nearby stationary refuelling with 55L tank restoration" runtime-check.log
           grep -F "Vehicle customization applied: metallic body paint and matching rim finish" runtime-check.log
           grep -F "Mission and economy system: rotating delivery destinations, cash rewards, paid repairs and fuel" runtime-check.log
