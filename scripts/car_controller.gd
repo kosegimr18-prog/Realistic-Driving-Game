@@ -39,12 +39,14 @@ var suspension_rays: Array[RayCast3D] = []
 var suspension_rest_positions: Array[Vector3] = []
 var suspension_offsets: Array[float] = []
 var suspension_velocities: Array[float] = []
+var suspension_front_axles: Array[bool] = []
+var suspension_side_signs: Array[float] = []
 var suspension_contact_diagnostic_logged := false
 
 func _ready() -> void:
 	_build_vehicle()
 	print("Vehicle handling model: two-axle tyre forces, dynamic axle load transfer, yaw damping and handbrake oversteer")
-	print("Independent suspension: four raycast wheels with spring-damper travel")
+	print("Independent suspension: four raycast wheels, spring-damper travel and braking/cornering load transfer")
 
 func _exit_tree() -> void:
 	if is_instance_valid(engine_audio):
@@ -332,6 +334,8 @@ func _build_imported_wheel_rigs(root: Node3D) -> void:
 	suspension_rest_positions.clear()
 	suspension_offsets.clear()
 	suspension_velocities.clear()
+	suspension_front_axles.clear()
+	suspension_side_signs.clear()
 	for axle_name in ["Front_Left", "Front_Right", "Rear_Left", "Rear_Right"]:
 		var tire := root.find_child(axle_name + "_Tire", true, false) as MeshInstance3D
 		if tire == null:
@@ -362,6 +366,8 @@ func _build_imported_wheel_rigs(root: Node3D) -> void:
 		suspension_rest_positions.append(suspension_mount.position)
 		suspension_offsets.append(0.0)
 		suspension_velocities.append(0.0)
+		suspension_front_axles.append(axle_name.begins_with("Front"))
+		suspension_side_signs.append(-1.0 if axle_name.ends_with("Left") else 1.0)
 		# The ray starts above the hub and measures the road beneath this individual tyre.
 		var suspension_ray := RayCast3D.new()
 		suspension_ray.name = axle_name + "_Suspension_Raycast"
@@ -385,6 +391,8 @@ func _update_suspension(delta: float) -> void:
 	const MAX_DROOP := 0.12
 	const SPRING_RATE := 190.0
 	const DAMPING_RATE := 26.0
+	var longitudinal_acceleration := clampf((speed - previous_speed) / maxf(delta, 0.001), -12.0, 12.0)
+	var lateral_acceleration := clampf(speed * yaw_rate_state, -12.0, 12.0)
 	var ground_contact_count := 0
 	for i in range(suspension_rays.size()):
 		var ray := suspension_rays[i]
@@ -395,6 +403,10 @@ func _update_suspension(delta: float) -> void:
 			var hit_distance := ray.global_position.distance_to(ray.get_collision_point())
 			var measured_suspension_length := maxf(hit_distance - TYRE_RADIUS, 0.0)
 			target_offset = clampf(REST_LENGTH - measured_suspension_length, -MAX_DROOP, MAX_COMPRESSION)
+		# Transfer visible spring load forward under braking and outward while cornering.
+		var longitudinal_load_offset := (-longitudinal_acceleration if suspension_front_axles[i] else longitudinal_acceleration) * 0.0035
+		var lateral_load_offset := -lateral_acceleration * suspension_side_signs[i] * 0.0018
+		target_offset = clampf(target_offset + longitudinal_load_offset + lateral_load_offset, -MAX_DROOP, MAX_COMPRESSION)
 		# A damped spring filters road-height changes without making all four wheels rigid.
 		var spring_acceleration := (target_offset - suspension_offsets[i]) * SPRING_RATE - suspension_velocities[i] * DAMPING_RATE
 		suspension_velocities[i] += spring_acceleration * delta
