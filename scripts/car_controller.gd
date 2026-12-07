@@ -52,6 +52,7 @@ func _ready() -> void:
 	print("Vehicle suspension dynamics: terrain contact, spring-damper travel and acceleration load transfer")
 	print("Wheel kinematics: per-wheel rotational speed includes cornering yaw velocity")
 	print("Steering geometry: Ackermann inner and outer front wheel angles")
+	_validate_ackermann_geometry()
 
 func _exit_tree() -> void:
 	if is_instance_valid(engine_audio):
@@ -203,15 +204,29 @@ func _physics_process(delta: float) -> void:
 	for steer_index in range(imported_front_steer_pivots.size()):
 		var steer_pivot := imported_front_steer_pivots[steer_index]
 		var lateral_offset: float = imported_front_steer_offsets[steer_index] if steer_index < imported_front_steer_offsets.size() else 0.0
-		var ackermann_angle := wheel_steering_angle
-		if absf(wheel_steering_angle) > 0.001:
-			var turn_radius := STEERING_WHEELBASE / tan(absf(wheel_steering_angle))
-			var inside_wheel := wheel_steering_angle * lateral_offset < 0.0
-			var wheel_radius := maxf(0.55, turn_radius - FRONT_TRACK * 0.5 if inside_wheel else turn_radius + FRONT_TRACK * 0.5)
-			ackermann_angle = signf(wheel_steering_angle) * atan(STEERING_WHEELBASE / wheel_radius)
-		steer_pivot.rotation.y = ackermann_angle
+		steer_pivot.rotation.y = _calculate_ackermann_angle(wheel_steering_angle, lateral_offset, STEERING_WHEELBASE, FRONT_TRACK)
 	if is_instance_valid(imported_steering_pivot):
 		imported_steering_pivot.rotation.z = visual_steer * 1.9
+
+
+func _calculate_ackermann_angle(steering_angle: float, lateral_offset: float, wheelbase: float, track: float) -> float:
+	if absf(steering_angle) <= 0.001:
+		return 0.0
+	var turn_radius := wheelbase / tan(absf(steering_angle))
+	var inside_wheel := steering_angle * lateral_offset < 0.0
+	var wheel_radius := maxf(0.55, turn_radius - track * 0.5 if inside_wheel else turn_radius + track * 0.5)
+	return signf(steering_angle) * atan(wheelbase / wheel_radius)
+
+func _validate_ackermann_geometry() -> void:
+	const TEST_STEER := 0.25
+	const TEST_WHEELBASE := 2.65
+	const TEST_TRACK := 1.55
+	var inside_angle := absf(_calculate_ackermann_angle(TEST_STEER, -TEST_TRACK * 0.5, TEST_WHEELBASE, TEST_TRACK))
+	var outside_angle := absf(_calculate_ackermann_angle(TEST_STEER, TEST_TRACK * 0.5, TEST_WHEELBASE, TEST_TRACK))
+	if inside_angle <= outside_angle:
+		push_error("Ackermann geometry test failed: inside wheel must steer farther than outside wheel")
+	else:
+		print("Ackermann geometry test passed: inner wheel angle exceeds outer wheel angle")
 
 func _build_vehicle() -> void:
 	var collider := CollisionShape3D.new()
