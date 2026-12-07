@@ -27,6 +27,7 @@ var previous_speed := 0.0
 var yaw_rate_state := 0.0
 var steering_wheel_visual: MeshInstance3D
 var brake_lamp_materials: Array[StandardMaterial3D] = []
+var reverse_lamp_materials: Array[StandardMaterial3D] = []
 var engine_audio: AudioStreamPlayer3D
 var engine_audio_players: Array[AudioStreamPlayer3D] = []
 var engine_rpm := 900.0
@@ -69,6 +70,7 @@ func _ready() -> void:
 	_validate_combined_tyre_grip()
 	_validate_fuel_consumption()
 	_validate_engine_rpm_response()
+	_validate_reverse_lamp_logic()
 	_validate_drift_yaw_recovery()
 	_validate_anti_roll_response()
 	print("Steering response: rate-limited steering input with smooth return to center")
@@ -240,6 +242,8 @@ func _physics_process(delta: float) -> void:
 		steering_wheel_visual.rotation.z = visual_steer * 1.9
 	for lamp_material in brake_lamp_materials:
 		lamp_material.emission_energy_multiplier = 1.8 if brake_pressed or Input.get_action_strength("brake") > 0.1 or handbrake else 0.18
+	for lamp_material in reverse_lamp_materials:
+		lamp_material.emission_energy_multiplier = 1.35 if _is_reverse_lamp_active(speed) else 0.04
 	if not engine_audio_players.is_empty():
 		var throttle_amount := 1.0 if gas_pressed else Input.get_action_strength("accelerate")
 		# The brake control doubles as reverse throttle when the car is travelling backwards.
@@ -517,6 +521,7 @@ func _build_vehicle() -> void:
 
 	_build_cockpit()
 	_build_brake_lamps()
+	_build_reverse_lamps()
 	_load_engine_audio()
 	_load_imported_vehicle()
 
@@ -772,6 +777,32 @@ func _build_cockpit() -> void:
 
 	_add_cockpit_box(Vector3(0.12, 0.24, 0.12), Vector3(0.18, 0.92, -0.38), Color(0.07, 0.075, 0.08), 0.55)
 	_add_cockpit_box(Vector3(0.22, 0.07, 0.2), Vector3(0.18, 1.04, -0.38), Color(0.16, 0.17, 0.18), 0.72)
+
+func _is_reverse_lamp_active(speed_value: float) -> bool:
+	return speed_value < -0.2
+
+func _validate_reverse_lamp_logic() -> void:
+	if _is_reverse_lamp_active(-1.0) or _is_reverse_lamp_active(-0.21) or not _is_reverse_lamp_active(-0.3) or _is_reverse_lamp_active(0.0) or _is_reverse_lamp_active(1.0):
+		push_error("Reverse lamp logic test failed: white reverse lights must activate only while moving backwards")
+	else:
+		print("Reverse lamp logic test passed: rear white lights activate only in reverse")
+
+func _build_reverse_lamps() -> void:
+	for x in [-0.68, 0.68]:
+		var lamp := MeshInstance3D.new()
+		var lamp_mesh := BoxMesh.new()
+		lamp_mesh.size = Vector3(0.16, 0.10, 0.045)
+		lamp.mesh = lamp_mesh
+		lamp.position = Vector3(x, 0.78, 2.078)
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color(0.82, 0.88, 0.94)
+		material.emission_enabled = true
+		material.emission = Color(0.78, 0.88, 1.0)
+		material.emission_energy_multiplier = 0.04
+		lamp.material_override = material
+		visual_root.add_child(lamp)
+		reverse_lamp_materials.append(material)
+	print("Reverse lighting: paired rear white lamps switch on only in reverse gear")
 
 func _build_brake_lamps() -> void:
 	for x in [-0.68, 0.68]:
