@@ -212,6 +212,7 @@ jobs:
           grep -F "Graphics quality applied: HIGH" runtime-check.log
           grep -F "Settings panel: weather and graphics controls available from the HUD" runtime-check.log
           grep -F "Urban street furniture: benches, litter bins and pedestrian bollards instanced" runtime-check.log
+          grep -F "Accessible pedestrian crossings: 12 sloped curb ramps with tactile paving" runtime-check.log
           grep -F "Boulevard bus stops: 4 shelters with glass, steel frames, benches and lit panels" runtime-check.log
           grep -F "Roadside realism: 24 directional signboards, 24 readable direction labels and" runtime-check.log
           grep -F "Commercial street frontage: 12 storefronts with glazed entrances, awnings, illuminated shop signs and named businesses" runtime-check.log
