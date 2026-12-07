@@ -90,6 +90,7 @@ func _ready() -> void:
 	_apply_weather_mode()
 	_validate_weather_grip_blending()
 	_validate_headlight_activation()
+	_validate_speed_camera_fov()
 	_apply_graphics_quality()
 	print("Weather system: selectable sunny, cloudy, rain, fog and storm presets")
 	print("Graphics settings: four runtime quality presets with shadow, fog and particle scaling")
@@ -147,6 +148,8 @@ func _process(delta: float) -> void:
 			var follow_speed: float = 4.0 + minf(abs(float(car.get("speed"))) * 0.035, 1.5)
 			camera.global_position = camera.global_position.lerp(target, 1.0 - exp(-follow_speed * delta))
 			camera.look_at(car.global_position + Vector3(0, 1.0, 0), Vector3.UP)
+		var target_fov := _calculate_speed_camera_fov(float(car.get("speed"))) if camera_mode == 0 else 72.0
+		camera.fov = lerpf(camera.fov, target_fov, 1.0 - exp(-2.8 * delta))
 		if is_instance_valid(speed_label):
 			var kmh := int(abs(float(car.get("speed"))) * 3.6)
 			speed_label.text = "SPEED  %03d km/h     %s" % [kmh, "R" if float(car.get("speed")) < -0.2 else "D"]
@@ -1510,6 +1513,21 @@ func _build_car() -> void:
 	car.position = Vector3(0, -0.21, 25)
 	car.name = "PlayerCar"
 	add_child(car)
+
+func _calculate_speed_camera_fov(speed_value: float) -> float:
+	var speed_kmh := absf(speed_value) * 3.6
+	var speed_blend := clampf(speed_kmh / 160.0, 0.0, 1.0)
+	return lerpf(72.0, 82.0, speed_blend)
+
+func _validate_speed_camera_fov() -> void:
+	var idle_fov := _calculate_speed_camera_fov(0.0)
+	var city_fov := _calculate_speed_camera_fov(13.9)
+	var highway_fov := _calculate_speed_camera_fov(44.45)
+	var capped_fov := _calculate_speed_camera_fov(80.0)
+	if absf(idle_fov - 72.0) > 0.01 or city_fov <= idle_fov or absf(highway_fov - 82.0) > 0.01 or absf(capped_fov - 82.0) > 0.01:
+		push_error("Speed camera FOV test failed: rear camera must widen smoothly with speed and remain capped")
+	else:
+		print("Speed camera FOV test passed: rear chase view widens progressively with speed and stays capped at 82 degrees")
 
 func _build_camera() -> void:
 	camera = Camera3D.new()
