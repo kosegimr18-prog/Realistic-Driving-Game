@@ -87,6 +87,22 @@ func _build_environment() -> void:
 	_build_city_grid()
 
 
+func _build_city_details() -> void:
+	# Sidewalks and pedestrian markings around the main avenue.
+	for side in [-1, 1]:
+		_make_box(Vector3(float(side) * 7.35, 0.12, 0), Vector3(1.45, 0.24, 500), Color(0.34, 0.35, 0.36), false)
+		_make_box(Vector3(float(side) * 6.55, 0.11, 0), Vector3(0.18, 0.22, 500), Color(0.62, 0.63, 0.61), false)
+	var joint_transforms: Array[Transform3D] = []
+	for z in range(-245, 250, 5):
+		for side in [-1, 1]:
+			joint_transforms.append(Transform3D(Basis(), Vector3(float(side) * 7.35, 0.245, float(z))))
+	_add_box_multimesh("Main_Avenue_Sidewalk_Joints", Vector3(1.38, 0.018, 0.045), Color(0.24, 0.25, 0.26), joint_transforms)
+	var crossing_transforms: Array[Transform3D] = []
+	for crossing_z in [-190, -110, -30, 50, 130, 210]:
+		for stripe in range(12):
+			crossing_transforms.append(Transform3D(Basis(), Vector3(-5.35 + float(stripe) * 0.97, 0.075, float(crossing_z))))
+	_add_box_multimesh("Main_Avenue_Zebra_Crossings", Vector3(0.56, 0.025, 3.8), Color(0.84, 0.85, 0.82), crossing_transforms)
+
 func _build_city_grid() -> void:
 	# A connected street grid replaces the original single straight test road.
 	var crosswalks: Array[Transform3D] = []
