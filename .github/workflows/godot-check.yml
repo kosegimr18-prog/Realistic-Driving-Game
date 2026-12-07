@@ -212,6 +212,16 @@ jobs:
             echo "City building distance fading did not initialize."
             exit 1
           fi
+          if ! grep -F "Tunnel geometry test passed: 11m clear width, 3.35m headroom and matched descending/ascending 38m ramps" runtime-check.log; then
+            echo "Missing validated underpass tunnel geometry"
+            cat runtime-check.log
+            exit 1
+          fi
+          if ! grep -F "Underpass tunnel: 11m two-way bore, 3.35m headroom below the city base, collidable 38m ramps and retaining walls, recessed ceiling and four lights" runtime-check.log; then
+            echo "Missing drivable underpass tunnel"
+            cat runtime-check.log
+            exit 1
+          fi
           if ! grep -F "Overpass geometry test passed: 6.2m deck clearance and matched ascending/descending approach grades" runtime-check.log; then
             echo "Elevated bypass geometry validation failed."
             exit 1
