@@ -352,9 +352,9 @@ func _create_asphalt_material() -> StandardMaterial3D:
 	material.roughness = 0.94
 	material.metallic = 0.015
 	# Use the seamless CC0 Poly Haven PBR set when available; procedural noise remains the fallback.
-	var diffuse_path := "res://assets/textures/asphalt_02_diff.jpg"
-	var normal_path := "res://assets/textures/asphalt_02_nor_gl.jpg"
-	var roughness_path := "res://assets/textures/asphalt_02_rough.jpg"
+	var diffuse_path := "res://assets/textures/asphalt_02_albedo.jpg"
+	var normal_path := "res://assets/textures/asphalt_02_normal.jpg"
+	var roughness_path := "res://assets/textures/asphalt_02_roughness.jpg"
 	if ResourceLoader.exists(diffuse_path):
 		material.albedo_texture = load(diffuse_path) as Texture2D
 	if ResourceLoader.exists(normal_path):
