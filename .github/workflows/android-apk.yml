@@ -286,6 +286,11 @@ jobs:
             echo "Turn indicator scene setup did not initialize."
             exit 1
           fi
+          if ! grep -F "Underpass headlight test passed: headlights activate on the descending ramp and bore, not on the surface crossing" runtime-check.log; then
+            echo "Underpass adaptive headlight validation failed."
+            cat runtime-check.log
+            exit 1
+          fi
           if ! grep -F "Adaptive headlight test passed: low beams activate at night and in rain, fog and storms, and switch off in clear daylight" runtime-check.log; then
             echo "Adaptive headlight condition validation failed."
             exit 1
