@@ -1824,7 +1824,8 @@ func _build_traffic() -> void:
 			vehicle.position = Vector3(start_x, 0.0, -3.0 if oncoming else 3.0)
 		else:
 			var start_z: float = -55.0 - float(lane_index) * 48.0 if oncoming else 55.0 + float(lane_index) * 48.0
-			vehicle.position = Vector3(-3.0 if oncoming else 3.0, 0.0, start_z)
+			# Keep north/south traffic in its right-hand lane, matching the east/west avenue.
+			vehicle.position = Vector3(3.0 if oncoming else -3.0, 0.0, start_z)
 		var initial_direction := Vector3(signf(signed_speed), 0.0, 0.0) if is_east_west else Vector3(0.0, 0.0, signf(signed_speed))
 		vehicle.rotation.y = atan2(-initial_direction.x, -initial_direction.z)
 		add_child(vehicle)
@@ -2170,18 +2171,22 @@ func _advance_traffic_turn(vehicle_index: int, delta: float) -> void:
 		vehicle.rotation.y = atan2(-outgoing.x, -outgoing.z)
 
 func _validate_traffic_turn_geometry() -> void:
-	var incoming := Vector3.RIGHT
-	var lane_offset := Vector3(0.0, 0.0, -3.0)
-	var right_path := _make_traffic_turn_path(incoming, lane_offset, 1)
-	var left_path := _make_traffic_turn_path(incoming, lane_offset, -1)
-	var entry_tangent := _traffic_turn_tangent(right_path, 0.0).normalized()
-	var right_exit_tangent := _traffic_turn_tangent(right_path, 1.0).normalized()
-	var left_exit_tangent := _traffic_turn_tangent(left_path, 1.0).normalized()
-	var valid := left_path.size() == 4 and right_path.size() == 4 and right_path[0].distance_to(Vector3(-8.0, 0.0, -3.0)) < 0.01 and right_path[3].distance_to(Vector3(-3.0, 0.0, -8.0)) < 0.01 and left_path[3].distance_to(Vector3(3.0, 0.0, 8.0)) < 0.01 and entry_tangent.dot(Vector3.RIGHT) > 0.99 and right_exit_tangent.dot(Vector3.FORWARD) > 0.99 and left_exit_tangent.dot(Vector3.BACK) > 0.99 and _traffic_turn_path_length(left_path) > 8.0 and _traffic_turn_path_length(right_path) > 8.0
+	var incoming_directions: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]
+	var valid := true
+	for incoming in incoming_directions:
+		var lane_offset := Vector3.UP.cross(incoming).normalized() * 3.0
+		for turn_sign in [-1, 1]:
+			var path := _make_traffic_turn_path(incoming, lane_offset, turn_sign)
+			var outgoing := incoming.rotated(Vector3.UP, float(turn_sign) * PI / 2.0).normalized()
+			var entry_tangent := _traffic_turn_tangent(path, 0.0).normalized()
+			var exit_tangent := _traffic_turn_tangent(path, 1.0).normalized()
+			var expected_start := -incoming * 8.0 + lane_offset
+			var expected_finish := outgoing * 8.0 + Vector3.UP.cross(outgoing).normalized() * 3.0
+			valid = valid and path.size() == 4 and path[0].distance_to(expected_start) < 0.01 and path[3].distance_to(expected_finish) < 0.01 and entry_tangent.dot(incoming) > 0.99 and exit_tangent.dot(outgoing) > 0.99 and _traffic_turn_path_length(path) > 8.0
 	if not valid:
-		push_error("Traffic turn geometry test failed: left and right cubic routes must join the approach and exit lanes with aligned tangents")
+		push_error("Traffic turn geometry test failed: all eight left/right routes must join the correct perpendicular lanes with aligned tangents")
 	else:
-		print("Traffic turn geometry test passed: left/right Bézier paths join perpendicular lanes with continuous entry and exit headings")
+		print("Traffic turn geometry test passed: all eight left/right Bézier routes join perpendicular right-hand lanes with continuous entry and exit headings")
 
 func _build_street_props() -> void:
 	# Instanced geometry keeps repeated city props light enough for Android.
