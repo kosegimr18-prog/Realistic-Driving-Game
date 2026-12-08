@@ -1902,29 +1902,44 @@ func _calculate_pedestrian_safe_speed(base_speed: float, distance_to_pedestrian:
 	var safe_magnitude := sqrt(2.0 * 4.5 * usable_distance)
 	return signf(base_speed) * minf(absf(base_speed), safe_magnitude)
 
+func _pedestrian_matches_traffic_lane(vehicle_lane: float, pedestrian_lane: float) -> bool:
+	return absf(vehicle_lane - pedestrian_lane) <= 2.1
+
+func _pedestrian_distance_ahead(vehicle_axis: float, pedestrian_axis: float, base_speed: float) -> float:
+	return pedestrian_axis - vehicle_axis if base_speed > 0.0 else vehicle_axis - pedestrian_axis
+
 func _validate_pedestrian_traffic_braking() -> void:
 	var clear_crossing := _calculate_pedestrian_safe_speed(10.0, 30.0)
 	var approaching_crossing := _calculate_pedestrian_safe_speed(10.0, 15.0)
 	var occupied_crossing := _calculate_pedestrian_safe_speed(10.0, 6.0)
 	var reverse_approach := _calculate_pedestrian_safe_speed(-8.0, 12.0)
-	if absf(clear_crossing - 10.0) > 0.01 or approaching_crossing <= 0.0 or approaching_crossing >= clear_crossing or absf(occupied_crossing) > 0.01 or reverse_approach >= 0.0:
-		push_error("Pedestrian traffic braking test failed: vehicles must slow safely for occupied crossings in both directions")
+	var east_west_lane_match := _pedestrian_matches_traffic_lane(3.0, 4.5)
+	var north_south_lane_match := _pedestrian_matches_traffic_lane(-3.0, -1.5)
+	var outside_lane_rejected := not _pedestrian_matches_traffic_lane(3.0, 5.2)
+	var east_west_gap := _pedestrian_distance_ahead(-10.0, 0.0, 10.0)
+	var north_south_gap := _pedestrian_distance_ahead(10.0, 0.0, -8.0)
+	if absf(clear_crossing - 10.0) > 0.01 or approaching_crossing <= 0.0 or approaching_crossing >= clear_crossing or absf(occupied_crossing) > 0.01 or reverse_approach >= 0.0 or not east_west_lane_match or not north_south_lane_match or not outside_lane_rejected or absf(east_west_gap - 10.0) > 0.01 or absf(north_south_gap - 10.0) > 0.01:
+		push_error("Pedestrian traffic braking test failed: both road axes, lane filtering and forward/reverse gaps must be safe")
 	else:
-		print("Pedestrian traffic braking test passed: vehicles slow progressively and stop 6m before an occupied crosswalk in both directions")
+		print("Pedestrian traffic braking test passed: both road axes detect pedestrians in-lane and brake progressively to a 6m buffer")
 
 func _get_pedestrian_crossing_safe_speed(vehicle_index: int, base_speed: float) -> float:
-	if vehicle_index < 0 or vehicle_index >= traffic_cars.size() or traffic_moves_x[vehicle_index] == false:
+	if vehicle_index < 0 or vehicle_index >= traffic_cars.size():
 		return base_speed
 	var vehicle := traffic_cars[vehicle_index]
-	var lane_z := vehicle.position.z
+	var moves_x: bool = traffic_moves_x[vehicle_index]
+	var vehicle_lane := vehicle.position.z if moves_x else vehicle.position.x
+	var vehicle_axis := vehicle.position.x if moves_x else vehicle.position.z
 	var nearest_gap := INF
 	for pedestrian_index in range(crossing_pedestrian_roots.size()):
 		if not crossing_pedestrian_active[pedestrian_index]:
 			continue
 		var pedestrian := crossing_pedestrian_roots[pedestrian_index]
-		if absf(pedestrian.position.z - lane_z) > 2.1:
+		var pedestrian_lane := pedestrian.position.z if moves_x else pedestrian.position.x
+		if not _pedestrian_matches_traffic_lane(vehicle_lane, pedestrian_lane):
 			continue
-		var gap := pedestrian.position.x - vehicle.position.x if base_speed > 0.0 else vehicle.position.x - pedestrian.position.x
+		var pedestrian_axis := pedestrian.position.x if moves_x else pedestrian.position.z
+		var gap := _pedestrian_distance_ahead(vehicle_axis, pedestrian_axis, base_speed)
 		if gap > 0.0 and gap < nearest_gap:
 			nearest_gap = gap
 	if nearest_gap < 24.0:
