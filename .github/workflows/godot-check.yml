@@ -132,6 +132,10 @@ jobs:
             echo "The pinned CC0 vehicle model did not activate in the main scene."
             exit 1
           fi
+          if ! grep -F "Collision damage test passed: minor contacts are ignored, meaningful impacts scale damage and condition is capped at 100 percent" runtime-check.log; then
+            echo "Vehicle collision damage response validation failed."
+            exit 1
+          fi
           if ! grep -F "Vehicle handling model: two-axle tyre forces, dynamic axle load transfer, yaw damping and handbrake oversteer" runtime-check.log; then
             echo "The updated vehicle handling model did not initialize."
             exit 1
