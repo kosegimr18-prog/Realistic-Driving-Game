@@ -2029,6 +2029,23 @@ func _traffic_route_turn_for(vehicle_index: int, route_step: int) -> int:
 		return -1
 	return 0
 
+func _traffic_has_opposing_turn_conflict(vehicle_index: int, junction_center: Vector3, moves_x: bool) -> bool:
+	for other_index in range(traffic_cars.size()):
+		if other_index == vehicle_index or traffic_moves_x[other_index] != moves_x:
+			continue
+		if traffic_turning[other_index]:
+			if traffic_turn_centers[other_index].distance_to(junction_center) < 1.0:
+				return true
+			continue
+		if traffic_turn_types[other_index] == 0 or signf(traffic_speeds[other_index]) == signf(traffic_speeds[vehicle_index]):
+			continue
+		var other := traffic_cars[other_index]
+		var other_axis_distance := absf((other.position.x if moves_x else other.position.z) - (junction_center.x if moves_x else junction_center.z))
+		var other_lane_distance := absf((other.position.z if moves_x else other.position.x) - (junction_center.z if moves_x else junction_center.x))
+		if other_axis_distance <= 18.0 and other_lane_distance <= 8.0 and other_index < vehicle_index:
+			return true
+	return false
+
 func _traffic_has_junction_conflict(vehicle_index: int, junction_center: Vector3, moves_x: bool) -> bool:
 	for other_index in range(traffic_cars.size()):
 		if other_index == vehicle_index:
@@ -2087,7 +2104,8 @@ func _update_traffic(delta: float) -> void:
 			var yield_limit := minf(absf(target_speed), yield_speed)
 			target_speed = yield_limit if base_speed > 0.0 else -yield_limit
 		var must_yield_for_cross_traffic := not is_signalized_junction and distance_to_stop_line >= 0.0 and distance_to_stop_line <= 18.0 and _traffic_has_junction_conflict(i, junction_center, moves_x)
-		if must_yield_for_cross_traffic:
+		var must_yield_for_opposing_turn := is_signalized_junction and traffic_turn_types[i] != 0 and distance_to_stop_line >= 0.0 and distance_to_stop_line <= 18.0 and _traffic_has_opposing_turn_conflict(i, junction_center, moves_x)
+		if must_yield_for_cross_traffic or must_yield_for_opposing_turn:
 			var conflict_distance := maxf(distance_to_stop_line - 2.0, 0.0)
 			var conflict_speed := sqrt(2.0 * 4.0 * conflict_distance)
 			var conflict_limit := minf(absf(target_speed), conflict_speed)
@@ -2111,7 +2129,7 @@ func _update_traffic(delta: float) -> void:
 		var rate: float = 7.5 if absf(target_speed) < absf(traffic_current_speeds[i]) else 3.2
 		traffic_current_speeds[i] = move_toward(traffic_current_speeds[i], target_speed, rate * delta)
 		var next_coordinate: float = current_coordinate + traffic_current_speeds[i] * delta
-		if must_stop_for_signal or must_yield_for_pedestrians or must_yield_for_cross_traffic:
+		if must_stop_for_signal or must_yield_for_pedestrians or must_yield_for_cross_traffic or must_yield_for_opposing_turn:
 			if base_speed > 0.0 and current_coordinate <= stop_line and next_coordinate > stop_line:
 				next_coordinate = stop_line
 				traffic_current_speeds[i] = 0.0
