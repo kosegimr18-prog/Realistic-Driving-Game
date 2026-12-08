@@ -115,6 +115,7 @@ func _ready() -> void:
 	_validate_industrial_zone()
 	_validate_traffic_following_response()
 	_validate_player_traffic_following_response()
+	_validate_pedestrian_traffic_braking()
 	_validate_traffic_brake_lights()
 	_validate_amber_signal_decision()
 	print("Chase camera collision avoidance: ray query shortens the camera arm before nearby geometry")
@@ -1895,6 +1896,41 @@ func _validate_player_traffic_following_response() -> void:
 	else:
 		print("Player traffic following test passed: same-lane traffic slows behind the player and preserves a 7.5m buffer in both directions")
 
+func _calculate_pedestrian_safe_speed(base_speed: float, distance_to_pedestrian: float) -> float:
+	# Keep a 6m buffer before a person occupying the crossing and brake progressively.
+	var usable_distance := maxf(distance_to_pedestrian - 6.0, 0.0)
+	var safe_magnitude := sqrt(2.0 * 4.5 * usable_distance)
+	return signf(base_speed) * minf(absf(base_speed), safe_magnitude)
+
+func _validate_pedestrian_traffic_braking() -> void:
+	var clear_crossing := _calculate_pedestrian_safe_speed(10.0, 30.0)
+	var approaching_crossing := _calculate_pedestrian_safe_speed(10.0, 15.0)
+	var occupied_crossing := _calculate_pedestrian_safe_speed(10.0, 6.0)
+	var reverse_approach := _calculate_pedestrian_safe_speed(-8.0, 12.0)
+	if absf(clear_crossing - 10.0) > 0.01 or approaching_crossing <= 0.0 or approaching_crossing >= clear_crossing or absf(occupied_crossing) > 0.01 or reverse_approach >= 0.0:
+		push_error("Pedestrian traffic braking test failed: vehicles must slow safely for occupied crossings in both directions")
+	else:
+		print("Pedestrian traffic braking test passed: vehicles slow progressively and stop 6m before an occupied crosswalk in both directions")
+
+func _get_pedestrian_crossing_safe_speed(vehicle_index: int, base_speed: float) -> float:
+	if vehicle_index < 0 or vehicle_index >= traffic_cars.size() or traffic_moves_x[vehicle_index] == false:
+		return base_speed
+	var vehicle := traffic_cars[vehicle_index]
+	var lane_z := vehicle.position.z
+	var nearest_gap := INF
+	for pedestrian_index in range(crossing_pedestrian_roots.size()):
+		if not crossing_pedestrian_active[pedestrian_index]:
+			continue
+		var pedestrian := crossing_pedestrian_roots[pedestrian_index]
+		if absf(pedestrian.position.z - lane_z) > 2.1:
+			continue
+		var gap := pedestrian.position.x - vehicle.position.x if base_speed > 0.0 else vehicle.position.x - pedestrian.position.x
+		if gap > 0.0 and gap < nearest_gap:
+			nearest_gap = gap
+	if nearest_gap < 24.0:
+		return _calculate_pedestrian_safe_speed(base_speed, nearest_gap)
+	return base_speed
+
 func _get_player_traffic_following_speed(vehicle_index: int, base_speed: float) -> float:
 	if not is_instance_valid(car) or vehicle_index < 0 or vehicle_index >= traffic_cars.size():
 		return base_speed
@@ -1953,6 +1989,9 @@ func _update_traffic(delta: float) -> void:
 		var player_limited_speed := _get_player_traffic_following_speed(i, target_speed)
 		if absf(player_limited_speed) < absf(target_speed):
 			target_speed = player_limited_speed
+		var pedestrian_limited_speed := _get_pedestrian_crossing_safe_speed(i, target_speed)
+		if absf(pedestrian_limited_speed) < absf(target_speed):
+			target_speed = pedestrian_limited_speed
 		var distance_to_stop_line: float = stop_line - current_coordinate if base_speed > 0.0 else current_coordinate - stop_line
 		var must_stop_for_signal := _traffic_signal_requires_stop(signal_green, signal_amber, distance_to_stop_line, absf(traffic_current_speeds[i]))
 		if must_stop_for_signal:
