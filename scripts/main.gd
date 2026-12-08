@@ -1824,11 +1824,11 @@ func _build_traffic() -> void:
 		var signed_speed: float = (8.0 + float(i % 3) * 2.2) * (1.0 if oncoming else -0.72)
 		if is_east_west:
 			var start_x: float = -55.0 - float(lane_index) * 48.0 if oncoming else 55.0 + float(lane_index) * 48.0
-			vehicle.position = Vector3(start_x, 0.0, -3.0 if oncoming else 3.0)
+			vehicle.position = Vector3(start_x, 0.0, 3.0 if oncoming else -3.0)
 		else:
 			var start_z: float = -55.0 - float(lane_index) * 48.0 if oncoming else 55.0 + float(lane_index) * 48.0
-			# Keep north/south traffic in its right-hand lane, matching the east/west avenue.
-			vehicle.position = Vector3(3.0 if oncoming else -3.0, 0.0, start_z)
+			# Right-hand traffic: southbound stays west (-X), northbound east (+X).
+			vehicle.position = Vector3(-3.0 if oncoming else 3.0, 0.0, start_z)
 		var initial_direction := Vector3(signf(signed_speed), 0.0, 0.0) if is_east_west else Vector3(0.0, 0.0, signf(signed_speed))
 		vehicle.rotation.y = atan2(-initial_direction.x, -initial_direction.z)
 		add_child(vehicle)
@@ -2171,11 +2171,11 @@ func _traffic_turn_path_length(path: PackedVector3Array) -> float:
 func _make_traffic_turn_path(incoming_direction: Vector3, incoming_lane_offset: Vector3, turn_sign: int) -> PackedVector3Array:
 	var incoming := incoming_direction.normalized()
 	var outgoing := incoming.rotated(Vector3.UP, float(turn_sign) * PI / 2.0).normalized()
-	var lateral_in := Vector3.UP.cross(incoming).normalized()
+	var lateral_in := incoming.cross(Vector3.UP).normalized()
 	var lane_sign := signf(incoming_lane_offset.dot(lateral_in))
 	if is_zero_approx(lane_sign):
 		lane_sign = 1.0
-	var outgoing_lane_offset := Vector3.UP.cross(outgoing).normalized() * 3.0 * lane_sign
+	var outgoing_lane_offset := outgoing.cross(Vector3.UP).normalized() * 3.0 * lane_sign
 	var start := -incoming * 8.0 + incoming_lane_offset
 	var finish := outgoing * 8.0 + outgoing_lane_offset
 	return PackedVector3Array([start, start + incoming * 5.0, finish - outgoing * 5.0, finish])
@@ -2252,14 +2252,14 @@ func _validate_traffic_turn_geometry() -> void:
 	var incoming_directions: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]
 	var valid := true
 	for incoming in incoming_directions:
-		var lane_offset := Vector3.UP.cross(incoming).normalized() * 3.0
+		var lane_offset := incoming.cross(Vector3.UP).normalized() * 3.0
 		for turn_sign in [-1, 1]:
 			var path := _make_traffic_turn_path(incoming, lane_offset, turn_sign)
 			var outgoing := incoming.rotated(Vector3.UP, float(turn_sign) * PI / 2.0).normalized()
 			var entry_tangent := _traffic_turn_tangent(path, 0.0).normalized()
 			var exit_tangent := _traffic_turn_tangent(path, 1.0).normalized()
 			var expected_start := -incoming * 8.0 + lane_offset
-			var expected_finish := outgoing * 8.0 + Vector3.UP.cross(outgoing).normalized() * 3.0
+			var expected_finish := outgoing * 8.0 + outgoing.cross(Vector3.UP).normalized() * 3.0
 			valid = valid and path.size() == 4 and path[0].distance_to(expected_start) < 0.01 and path[3].distance_to(expected_finish) < 0.01 and entry_tangent.dot(incoming) > 0.99 and exit_tangent.dot(outgoing) > 0.99 and _traffic_turn_path_length(path) > 8.0
 	if not valid:
 		push_error("Traffic turn geometry test failed: all eight left/right routes must join the correct perpendicular lanes with aligned tangents")
