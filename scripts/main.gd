@@ -1290,8 +1290,11 @@ func _build_real_city_assets() -> void:
 				continue
 			var first_index := (block_index * 3) % model_paths.size()
 			var second_index := (block_index * 3 + 1) % model_paths.size()
+			var third_index := (block_index * 7 + 4) % model_paths.size()
 			_spawn_city_model(model_paths[first_index], Vector3(float(block_x) - 16.0, 0.0, float(block_z)), model_scales[first_index], float((block_index % 4) * 0.5))
 			_spawn_city_model(model_paths[second_index], Vector3(float(block_x) + 16.0, 0.0, float(block_z) - 27.5), model_scales[second_index], float(((block_index + 2) % 4) * 0.5))
+			# A smaller third frontage fills the previously empty rear half of each urban block.
+			_spawn_city_model(model_paths[third_index], Vector3(float(block_x), 0.0, float(block_z) + 24.0), model_scales[third_index] * 0.58, float(((block_index + 1) % 4) * 0.5))
 			block_index += 1
 
 	# A small downtown cluster gives the center skyline a distinct silhouette.
