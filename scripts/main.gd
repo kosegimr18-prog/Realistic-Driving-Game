@@ -265,6 +265,7 @@ func _build_environment() -> void:
 	_make_box(Vector3(173.25, -0.35, 0.0), Vector3(173.5, 0.5, 520.0), Color(0.22, 0.235, 0.24), true)
 	_make_box(Vector3(80.0, -0.35, -160.0), Vector3(13.0, 0.5, 200.0), Color(0.22, 0.235, 0.24), true)
 	_make_box(Vector3(80.0, -0.35, 160.0), Vector3(13.0, 0.5, 200.0), Color(0.22, 0.235, 0.24), true)
+	print("Underpass foundation: collision base is segmented around a 13m-wide, 120m-long descent corridor")
 	_make_box(Vector3(0, -0.02, 0), Vector3(12, 0.12, 500), Color(0.12, 0.13, 0.15), false, asphalt_material)
 	for side in [-1, 1]:
 		_make_box(Vector3(side * 6.35, 0.03, 0), Vector3(0.22, 0.08, 500), Color(0.92, 0.9, 0.75), false)
@@ -1056,7 +1057,7 @@ func _validate_tunnel_geometry() -> void:
 	if not valid:
 		push_error("Tunnel geometry test failed: clear width, height or ramp direction is invalid")
 	else:
-		print("Tunnel geometry test passed: 11m clear width, 3.35m headroom and matched descending/ascending 38m ramps")
+		print("Tunnel geometry test passed: both 38m ramps meet the -4.75m bore floor within 12cm and return to road grade")
 
 
 func _build_underpass_tunnel() -> void:
@@ -1088,8 +1089,8 @@ func _build_underpass_tunnel() -> void:
 	# Continuous retaining walls guide vehicles into and through the tunnel.
 	for side in [-1.0, 1.0]:
 		_make_box(Vector3(road_x + side * 5.7, -2.9, 0.0), Vector3(0.4, 3.7, tunnel_length), Color(0.32, 0.34, 0.35), true, concrete)
-		_make_oriented_box(Vector3(road_x + side * 5.7, -2.5, -41.0), Vector3(0.4, 1.4, ramp_length), Color(0.32, 0.34, 0.35), Basis(Vector3.RIGHT, ramp_angle), true, concrete)
-		_make_oriented_box(Vector3(road_x + side * 5.7, -2.5, 41.0), Vector3(0.4, 1.4, ramp_length), Color(0.32, 0.34, 0.35), Basis(Vector3.RIGHT, -ramp_angle), true, concrete)
+		_make_oriented_box(Vector3(road_x + side * 5.7, -1.8, -41.0), Vector3(0.4, 1.4, ramp_length), Color(0.32, 0.34, 0.35), Basis(Vector3.RIGHT, ramp_angle), true, concrete)
+		_make_oriented_box(Vector3(road_x + side * 5.7, -1.8, 41.0), Vector3(0.4, 1.4, ramp_length), Color(0.32, 0.34, 0.35), Basis(Vector3.RIGHT, -ramp_angle), true, concrete)
 
 	# The ceiling sits below the surface street; it is visual-only so surface traffic remains unobstructed.
 	_make_box(Vector3(road_x, -1.0, 0.0), Vector3(tunnel_width, 0.42, tunnel_length), Color(0.22, 0.24, 0.25), false, ceiling_material)
