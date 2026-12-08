@@ -59,6 +59,8 @@ const DAY_CYCLE_DURATION := 720.0
 var traffic_signal_clock := 0.0
 var traffic_ns_green := true
 var traffic_ew_green := false
+var traffic_ns_amber := false
+var traffic_ew_amber := false
 var traffic_signal_head_count := 0
 var ns_red_lamps: Array[MeshInstance3D] = []
 var ns_amber_lamps: Array[MeshInstance3D] = []
@@ -113,6 +115,7 @@ func _ready() -> void:
 	_validate_industrial_zone()
 	_validate_traffic_following_response()
 	_validate_traffic_brake_lights()
+	_validate_amber_signal_decision()
 	print("Chase camera collision avoidance: ray query shortens the camera arm before nearby geometry")
 	print("Chase camera obstruction response: snap inward immediately and ease outward after clearance")
 	_apply_graphics_quality()
@@ -1663,6 +1666,8 @@ func _update_traffic_signals(delta: float) -> void:
 		ew_state = 1
 	traffic_ns_green = ns_state == 2
 	traffic_ew_green = ew_state == 2
+	traffic_ns_amber = ns_state == 1
+	traffic_ew_amber = ew_state == 1
 	_set_traffic_lamp_state(ns_red_lamps, ns_amber_lamps, ns_green_lamps, ns_state)
 	_set_traffic_lamp_state(ew_red_lamps, ew_amber_lamps, ew_green_lamps, ew_state)
 	for i in range(pedestrian_stop_lamps.size()):
@@ -1824,6 +1829,26 @@ func _build_traffic() -> void:
 	print("Traffic collision bodies: ", traffic_collision_body_count, " moving solid vehicle colliders on the player collision layer")
 	print("Traffic brake lighting: ", traffic_brake_lamps.size() / 2, " vehicles with paired deceleration-responsive rear lamps")
 
+func _traffic_signal_requires_stop(signal_green: bool, signal_amber: bool, distance_to_line: float, current_speed: float) -> bool:
+	if signal_green:
+		return false
+	if not signal_amber:
+		return true
+	# On amber, continue only when a comfortable stop is no longer possible.
+	var required_braking_distance := (current_speed * current_speed) / (2.0 * 5.5) + 2.0
+	return distance_to_line > required_braking_distance
+
+func _validate_amber_signal_decision() -> void:
+	var green_passes := not _traffic_signal_requires_stop(true, false, 2.0, 8.0)
+	var red_stops := _traffic_signal_requires_stop(false, false, 80.0, 8.0)
+	var amber_far_stops := _traffic_signal_requires_stop(false, true, 40.0, 8.0)
+	var amber_close_passes := not _traffic_signal_requires_stop(false, true, 3.0, 8.0)
+	var amber_before_line_stops := _traffic_signal_requires_stop(false, true, 80.0, 8.0)
+	if not green_passes or not red_stops or not amber_far_stops or not amber_close_passes or not amber_before_line_stops:
+		push_error("Amber signal decision test failed: vehicles must stop when safe and clear the junction when stopping is no longer safe")
+	else:
+		print("Amber signal decision test passed: vehicles stop when safe and proceed through late amber without abrupt braking")
+
 func _should_traffic_brake_lights(current_speed: float, target_speed: float) -> bool:
 	return absf(target_speed) < absf(current_speed) - 0.25
 
@@ -1889,12 +1914,15 @@ func _update_traffic(delta: float) -> void:
 		var current_coordinate: float = vehicle.position.x if moves_x else vehicle.position.z
 		var player_coordinate: float = car.global_position.x if moves_x else car.global_position.z
 		var signal_green: bool = traffic_ew_green if moves_x else traffic_ns_green
+		var signal_amber: bool = traffic_ew_amber if moves_x else traffic_ns_amber
 		var stop_line: float = -8.0 if base_speed > 0.0 else 8.0
 		var target_speed: float = _get_traffic_following_speed(i, base_speed)
-		if not signal_green:
+		var distance_to_stop_line: float = stop_line - current_coordinate if base_speed > 0.0 else current_coordinate - stop_line
+		var must_stop_for_signal := _traffic_signal_requires_stop(signal_green, signal_amber, distance_to_stop_line, absf(traffic_current_speeds[i]))
+		if must_stop_for_signal:
 			var has_passed_stop_line: bool = current_coordinate > stop_line if base_speed > 0.0 else current_coordinate < stop_line
 			if not has_passed_stop_line:
-				var stopping_distance: float = stop_line - current_coordinate if base_speed > 0.0 else current_coordinate - stop_line
+				var stopping_distance: float = distance_to_stop_line
 				if stopping_distance <= 0.0:
 					target_speed = 0.0
 				else:
@@ -1911,7 +1939,7 @@ func _update_traffic(delta: float) -> void:
 		traffic_current_speeds[i] = move_toward(traffic_current_speeds[i], target_speed, rate * delta)
 		var next_coordinate: float = current_coordinate + traffic_current_speeds[i] * delta
 		# Clamp at the stop line so long frames cannot let a car jump a red light.
-		if not signal_green:
+		if must_stop_for_signal:
 			if base_speed > 0.0 and current_coordinate <= stop_line and next_coordinate > stop_line:
 				next_coordinate = stop_line
 				traffic_current_speeds[i] = 0.0
