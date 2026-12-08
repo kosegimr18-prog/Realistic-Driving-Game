@@ -122,6 +122,7 @@ func _ready() -> void:
 	_validate_industrial_zone()
 	_validate_traffic_following_response()
 	_validate_traffic_turn_geometry()
+	_validate_traffic_turn_obstacle_braking()
 	_validate_traffic_junction_routing()
 	_validate_traffic_lane_assignments()
 	_validate_player_traffic_following_response()
@@ -2240,6 +2241,36 @@ func _begin_traffic_turn(vehicle_index: int, junction_center: Vector3) -> void:
 	vehicle.position = path[0]
 	traffic_current_speeds[vehicle_index] = absf(traffic_current_speeds[vehicle_index])
 
+func _calculate_traffic_turn_safe_speed(base_speed: float, obstacle_distance: float) -> float:
+	# Reserve 4.8m for vehicle length and clearance, then brake at a comfortable 4.5m/s².
+	var usable_distance := maxf(obstacle_distance - 4.8, 0.0)
+	var safe_speed := sqrt(2.0 * 4.5 * usable_distance)
+	return minf(maxf(base_speed, 0.0), safe_speed)
+
+func _get_traffic_turn_obstacle_distance(vehicle_index: int, probe_point: Vector3) -> float:
+	var nearest_distance := INF
+	if is_instance_valid(car):
+		nearest_distance = probe_point.distance_to(car.global_position)
+	for other_index in range(traffic_cars.size()):
+		if other_index == vehicle_index:
+			continue
+		var other := traffic_cars[other_index]
+		var distance := probe_point.distance_to(other.global_position)
+		if distance < nearest_distance:
+			nearest_distance = distance
+	return nearest_distance
+
+func _validate_traffic_turn_obstacle_braking() -> void:
+	var clear_turn := _calculate_traffic_turn_safe_speed(7.0, 30.0)
+	var approaching_obstacle := _calculate_traffic_turn_safe_speed(7.0, 10.0)
+	var occupied_turn := _calculate_traffic_turn_safe_speed(7.0, 4.8)
+	var close_obstacle := _calculate_traffic_turn_safe_speed(7.0, 7.0)
+	var valid := absf(clear_turn - 7.0) < 0.01 and approaching_obstacle > 0.0 and approaching_obstacle < clear_turn and absf(occupied_turn) < 0.01 and close_obstacle > 0.0 and close_obstacle < approaching_obstacle
+	if not valid:
+		push_error("Traffic turn obstacle braking test failed: turning vehicles must slow progressively and stop before occupied path space")
+	else:
+		print("Traffic turn obstacle braking test passed: turning vehicles reduce speed progressively and stop when the predicted path is occupied")
+
 func _advance_traffic_turn(vehicle_index: int, delta: float) -> void:
 	var vehicle := traffic_cars[vehicle_index]
 	var path := traffic_turn_paths[vehicle_index]
@@ -2247,15 +2278,22 @@ func _advance_traffic_turn(vehicle_index: int, delta: float) -> void:
 		traffic_turning[vehicle_index] = false
 		return
 	var yielding := _has_active_crossing_pedestrians()
-	var target_speed := 0.0 if yielding else absf(traffic_speeds[vehicle_index])
+	var current_progress := traffic_turn_progress[vehicle_index]
+	var probe_progress := minf(current_progress + 6.0 / traffic_turn_lengths[vehicle_index], 1.0)
+	var probe_point := _traffic_turn_bezier(path, probe_progress)
+	var obstacle_distance := _get_traffic_turn_obstacle_distance(vehicle_index, probe_point)
+	var turn_speed_limit := minf(absf(traffic_speeds[vehicle_index]), 7.0)
+	var obstacle_speed_limit := _calculate_traffic_turn_safe_speed(turn_speed_limit, obstacle_distance)
+	var target_speed := 0.0 if yielding else obstacle_speed_limit
 	var current_speed := absf(traffic_current_speeds[vehicle_index])
-	var rate := 7.5 if yielding else 3.2
+	var is_braking := yielding or obstacle_speed_limit < turn_speed_limit - 0.05
+	var rate := 7.5 if is_braking else 3.2
 	current_speed = move_toward(current_speed, target_speed, rate * delta)
 	traffic_current_speeds[vehicle_index] = current_speed
 	for lamp_index in range(2):
 		var material_index := vehicle_index * 2 + lamp_index
 		if material_index < traffic_brake_materials.size():
-			traffic_brake_materials[material_index].emission_energy_multiplier = 1.8 if yielding and current_speed > 0.05 else 0.04
+			traffic_brake_materials[material_index].emission_energy_multiplier = 1.8 if is_braking and current_speed > 0.05 else 0.04
 	if current_speed <= 0.01:
 		return
 	traffic_turn_progress[vehicle_index] = minf(traffic_turn_progress[vehicle_index] + current_speed * delta / traffic_turn_lengths[vehicle_index], 1.0)
