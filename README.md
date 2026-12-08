@@ -1,41 +1,64 @@
 # Realistic Driving Game
 
-A free Godot 4.4.1 driving-game prototype targeting Android.
+A Godot 4.4.1 3D driving prototype targeting Android, built around free CC0 assets.
 
-## Current prototype features
+## Current implemented systems
 
-- Connected multi-street city grid with cross streets, intersections, sidewalks, crosswalks and lane markings.
-- Thirty imported CC0 city-building and landmark instances, including Middle Eastern homes, glass office towers, apartment blocks, a gas station and a car dealership; assets are fetched during CI.
-- Player vehicle controller with acceleration, braking, reverse, steering, lateral grip and handbrake behavior.
-- Touch controls plus keyboard controls for desktop testing.
-- Three camera views: chase, cockpit and hood.
-- Basic cockpit layout, steering-wheel response and brake-light response on the fallback vehicle.
-- Six simple traffic vehicles and a live speed display in km/h.
-- City sidewalks, curbs, zebra crossings, stop lines, shopfronts and facade windows; repeated facade and road details are batched with MultiMesh for mobile efficiency.
-- CC0 Poly Haven asphalt PBR albedo, OpenGL normal and roughness maps with world-triplanar road mapping.
-- Six CC0 pre-pitched engine loop samples crossfaded by simulated RPM and gear changes, avoiding audible restarts from a long looping recording.
-- Imported vehicle wheel-mesh animation and front-wheel steering response.
-- Pinned CC0 1.0 vehicle asset fetched by GitHub Actions during validation and Android builds. When the asset is present, it replaces the primitive fallback visuals.
+### City and roads
+- Connected multi-street grid with intersections, sidewalks, curbs, zebra crossings, stop lines, lane markings and reflective road studs.
+- Thirty imported CC0 city-building/landmark instances, plus twelve storefronts, four bus shelters, marked parking courts, parked vehicles, benches, bins, bollards and directional signs.
+- Elevated two-lane bypass with ramps, guardrails and support piers.
+- Recessed two-way underpass with connected ramps, collision geometry, reflective lane guidance and automatic headlights.
+- Industrial logistics area with warehouses, loading doors, containers, a gated yard and a freight mission destination.
+- Imported city meshes use distance-based visibility fading for mobile performance.
+
+### Player vehicle
+- One imported CC0 player car with cockpit, steering wheel, four independently suspended wheel assemblies, front-wheel Ackermann steering, wheel spin, body pitch/roll/heave and three camera views.
+- Vehicle controller includes acceleration, braking, reverse, speed-sensitive steering, lateral tyre forces, combined grip limits, load transfer, handbrake oversteer and yaw recovery.
+- Collision damage affects engine output, braking and tyre grip.
+- Fuel use, refuelling, repair and paint purchases are connected to the in-game economy.
+- Six CC0 engine audio loop layers are blended by the simulated RPM target; actual sound quality still needs listening tests on a phone.
+
+### Traffic, weather and career
+- Ten moving traffic cars using up to seven distinct CC0 models, with north/south and east/west routes.
+- Traffic lights, red-light stopping and same-lane queue following with progressive braking.
+- Eight lightweight animated sidewalk pedestrians and synchronized pedestrian signal heads.
+- Selectable sunny, cloudy, rain, fog and storm presets; rain particles, wet-road material response and weather-dependent tyre grip.
+- Twelve-minute day/night cycle, adaptive low beams, reverse lamps and turn indicators.
+- Four graphics presets, three camera modes and touch controls designed to allow simultaneous steering and throttle input.
+- Delivery missions, cash rewards, fuel/repair/paint spending, autosave and persistence for vehicle state, progress and graphics/weather settings.
 
 ## Controls
 
 - W / Up: accelerate
 - S / Down: brake, then reverse
-- A / Left: steer left
-- D / Right: steer right
+- A / Left and D / Right: steer
 - Space: handbrake
-- On-screen buttons: touch driving controls
-- Camera button: cycle rear, cockpit and hood views
+- On-screen controls: touch driving
+- Camera: cycle rear, cockpit and hood views
+- Settings: change weather and graphics quality
 
 ## Build and validation
 
-GitHub Actions downloads the pinned CC0 vehicle model, imports the Godot project, runs the main scene headlessly and exports a debug Android APK.
+GitHub Actions downloads the pinned CC0 assets, imports the project, launches the main scene headlessly and exports a debug Android APK.
 
-- Godot validation workflow: `.github/workflows/godot-check.yml`
-- Android APK workflow: `.github/workflows/android-apk.yml`
+- Godot validation: `.github/workflows/godot-check.yml`
+- Android APK build: `.github/workflows/android-apk.yml`
+- Asset sources and licenses: [assets/THIRD_PARTY_ASSETS.md](assets/THIRD_PARTY_ASSETS.md)
 
-The imported model is sourced from [spectral-gt-rs](https://github.com/JaronKBragg7337/spectral-gt-rs). The engine loop layers are from [OpenGameArt's racing car engine sound loops](https://opengameart.org/content/racing-car-engine-sound-loops), licensed CC0 1.0. Asset provenance is in [assets/THIRD_PARTY_ASSETS.md](assets/THIRD_PARTY_ASSETS.md).
+## Honest project status and remaining work
 
-## Honest project status
+This is still a prototype, not a finished realistic driving simulator. Successful headless startup and APK export confirm project import/build health, not visual or physical correctness on a real Android device.
 
-This remains an early playable prototype, not a finished realistic driving simulator. The imported vehicle and city models are part of the automated build path, but the project still needs visual inspection on an Android device, improved vehicle physics and collision response, reliable multi-touch steering, RPM-based crossfaded engine loop layers and in-car audio tuning, richer traffic behavior, pedestrians, weather and performance tuning. A successful CI export does not by itself mean the APK has been tested on a physical phone. A successful CI export does not by itself mean the APK has been tested on a physical phone.
+The largest remaining work is:
+- Add several distinct selectable player cars and a proper garage/vehicle selection flow; current player garage has one imported car.
+- Expand the city into clearly differentiated residential, downtown, highway and industrial districts with more unique architecture and road connections.
+- Improve traffic lane changes, junction turning, yielding, obstacle avoidance and interaction with the player; current traffic is limited to two straight route axes and queue following.
+- Replace the simple procedural pedestrians with varied animated models and real crossing/avoidance behavior.
+- Tune the player car's tyre, suspension, braking, drivetrain and collision response against recorded in-game tests; automated math checks do not establish realistic handling.
+- Visually verify imported wheel axes, steering, paint material matching, cockpit alignment, tunnel/overpass clearances, camera obstruction and rain/night lighting.
+- Listen to engine, tyre, braking and environment audio on device and tune mix, attenuation and RPM transitions.
+- Profile frame time, memory and thermal behavior across low-, mid- and high-end Android devices.
+- Improve UI scaling and verify multi-touch controls on different screen sizes.
+
+All bundled third-party assets are documented in `assets/THIRD_PARTY_ASSETS.md`. The current CI APK is a debug build and should not be treated as a store-ready release.
