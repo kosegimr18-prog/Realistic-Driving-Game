@@ -2618,7 +2618,33 @@ func _build_camera_obstruction_proxies() -> void:
 		pole_collision.position = lamp_position
 		blockers.add_child(pole_collision)
 
-	print("Camera obstruction proxies: ", tree_positions.size(), " tree canopies and ", lamp_positions.size(), " streetlight poles block chase-camera clipping")
+	# Traffic signals are also mesh-only in the current scene; give their poles and housings
+	# camera-only shapes so they cannot fill the view when the car passes close to a junction.
+	for signal_x in [-7.1, 7.1]:
+		for signal_z in [-7.1, 7.1]:
+			var signal_pole_shape := CylinderShape3D.new()
+			signal_pole_shape.radius = 0.28
+			signal_pole_shape.height = 4.0
+			var signal_pole_collision := CollisionShape3D.new()
+			signal_pole_collision.shape = signal_pole_shape
+			signal_pole_collision.position = Vector3(signal_x, 2.0, signal_z)
+			blockers.add_child(signal_pole_collision)
+
+			var signal_head_shape := BoxShape3D.new()
+			signal_head_shape.size = Vector3(0.72, 1.15, 0.52)
+			var signal_head_collision := CollisionShape3D.new()
+			signal_head_collision.shape = signal_head_shape
+			signal_head_collision.position = Vector3(signal_x, 4.25, signal_z)
+			blockers.add_child(signal_head_collision)
+
+			var pedestrian_head_shape := BoxShape3D.new()
+			pedestrian_head_shape.size = Vector3(0.56, 0.72, 0.42)
+			var pedestrian_head_collision := CollisionShape3D.new()
+			pedestrian_head_collision.shape = pedestrian_head_shape
+			pedestrian_head_collision.position = Vector3(signal_x + 0.42, 3.45, signal_z)
+			blockers.add_child(pedestrian_head_collision)
+
+	print("Camera obstruction proxies: ", tree_positions.size(), " tree canopies, ", lamp_positions.size(), " streetlight poles and 4 traffic-signal assemblies block chase-camera clipping")
 
 
 func _resolve_camera_obstruction(focus_position: Vector3, desired_position: Vector3) -> Vector3:
