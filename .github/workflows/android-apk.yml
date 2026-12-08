@@ -227,7 +227,9 @@ jobs:
             echo "Camera obstruction distance validation failed."
             exit 1
           fi
-          if ! grep -F "Chase camera collision avoidance: ray query shortens the camera arm before nearby geometry" runtime-check.log; then
+          if ! grep -F "Chase camera collision avoidance: ray query shortens the camera arm before nearby geometry" runtime-check.log
+          grep -F "Camera obstruction proxies: 136 tree canopies and 80 streetlight poles block chase-camera clipping" runtime-check.log
+          grep -F 'window/handheld/orientation=4' project.godot; then
             echo "Chase camera collision avoidance did not initialize."
             exit 1
           fi
