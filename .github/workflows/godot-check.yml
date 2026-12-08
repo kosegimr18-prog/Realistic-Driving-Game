@@ -328,11 +328,11 @@ jobs:
             echo "The expected CC0 city models did not all load in the main scene."
             exit 1
           fi
-          if ! grep -F "Loaded detailed CC0 traffic vehicles: 10 / 10" runtime-check.log; then
+          if ! grep -F "Loaded detailed CC0 traffic vehicles: 18 / 18" runtime-check.log; then
             echo "The detailed CC0 traffic vehicles did not load."
             exit 1
           fi
-          if ! grep -F "Traffic variety: 7 distinct CC0 vehicle models across 10 active traffic cars" runtime-check.log; then
+          if ! grep -F "Traffic variety: 7 distinct CC0 vehicle models across 18 active traffic cars" runtime-check.log; then
             echo "Seven distinct CC0 traffic models were not loaded."
             exit 1
           fi
@@ -340,7 +340,7 @@ jobs:
             echo "The north-south and east-west traffic routes were not configured."
             exit 1
           fi
-          if ! grep -F "Traffic collision bodies: 10 moving solid vehicle colliders on the player collision layer" runtime-check.log; then
+          if ! grep -F "Traffic collision bodies: 18 moving solid vehicle colliders on the player collision layer" runtime-check.log; then
             echo "Solid moving traffic collision bodies were not configured."
             exit 1
           fi
@@ -380,7 +380,7 @@ jobs:
             echo "Traffic brake lamp response validation failed."
             exit 1
           fi
-          if ! grep -F "Traffic brake lighting: 10 vehicles with paired deceleration-responsive rear lamps" runtime-check.log; then
+          if ! grep -F "Traffic brake lighting: 18 vehicles with paired deceleration-responsive rear lamps" runtime-check.log; then
             echo "Paired traffic brake lamps were not configured on all vehicles."
             exit 1
           fi
