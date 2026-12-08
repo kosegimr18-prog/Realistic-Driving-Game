@@ -114,6 +114,7 @@ func _ready() -> void:
 	_validate_tunnel_geometry()
 	_validate_industrial_zone()
 	_validate_traffic_following_response()
+	_validate_player_traffic_following_response()
 	_validate_traffic_brake_lights()
 	_validate_amber_signal_decision()
 	print("Chase camera collision avoidance: ray query shortens the camera arm before nearby geometry")
@@ -1878,6 +1879,38 @@ func _validate_traffic_following_response() -> void:
 	else:
 		print("Traffic following test passed: same-lane cars preserve a 5m buffer and progressively slow for queues in both directions")
 
+func _calculate_player_safe_follow_speed(base_speed: float, gap: float) -> float:
+	# Give the player vehicle a longer standstill buffer than a compact traffic queue.
+	var usable_gap := maxf(gap - 7.5, 0.0)
+	var safe_magnitude := sqrt(2.0 * 4.5 * usable_gap)
+	return signf(base_speed) * minf(absf(base_speed), safe_magnitude)
+
+func _validate_player_traffic_following_response() -> void:
+	var clear_lane := _calculate_player_safe_follow_speed(12.0, 45.0)
+	var approaching_player := _calculate_player_safe_follow_speed(12.0, 20.0)
+	var stopped_player := _calculate_player_safe_follow_speed(12.0, 7.5)
+	var reverse_lane := _calculate_player_safe_follow_speed(-10.0, 15.0)
+	if absf(clear_lane - 12.0) > 0.01 or approaching_player <= 0.0 or approaching_player >= clear_lane or absf(stopped_player) > 0.01 or reverse_lane >= 0.0:
+		push_error("Player traffic following test failed: traffic must brake progressively behind the player in both directions")
+	else:
+		print("Player traffic following test passed: same-lane traffic slows behind the player and preserves a 7.5m buffer in both directions")
+
+func _get_player_traffic_following_speed(vehicle_index: int, base_speed: float) -> float:
+	if not is_instance_valid(car) or vehicle_index < 0 or vehicle_index >= traffic_cars.size():
+		return base_speed
+	var vehicle := traffic_cars[vehicle_index]
+	var moves_x := traffic_moves_x[vehicle_index]
+	var traffic_lane := vehicle.position.z if moves_x else vehicle.position.x
+	var player_lane := car.global_position.z if moves_x else car.global_position.x
+	if absf(traffic_lane - player_lane) > 2.4:
+		return base_speed
+	var traffic_axis := vehicle.position.x if moves_x else vehicle.position.z
+	var player_axis := car.global_position.x if moves_x else car.global_position.z
+	var gap := player_axis - traffic_axis if base_speed > 0.0 else traffic_axis - player_axis
+	if gap > 0.0 and gap < 45.0:
+		return _calculate_player_safe_follow_speed(base_speed, gap)
+	return base_speed
+
 func _get_traffic_following_speed(vehicle_index: int, base_speed: float) -> float:
 	if vehicle_index < 0 or vehicle_index >= traffic_cars.size():
 		return base_speed
@@ -1917,6 +1950,9 @@ func _update_traffic(delta: float) -> void:
 		var signal_amber: bool = traffic_ew_amber if moves_x else traffic_ns_amber
 		var stop_line: float = -8.0 if base_speed > 0.0 else 8.0
 		var target_speed: float = _get_traffic_following_speed(i, base_speed)
+		var player_limited_speed := _get_player_traffic_following_speed(i, target_speed)
+		if absf(player_limited_speed) < absf(target_speed):
+			target_speed = player_limited_speed
 		var distance_to_stop_line: float = stop_line - current_coordinate if base_speed > 0.0 else current_coordinate - stop_line
 		var must_stop_for_signal := _traffic_signal_requires_stop(signal_green, signal_amber, distance_to_stop_line, absf(traffic_current_speeds[i]))
 		if must_stop_for_signal:
