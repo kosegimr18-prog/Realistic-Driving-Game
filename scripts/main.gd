@@ -41,6 +41,8 @@ var traffic_turning: Array[bool] = []
 var traffic_turn_progress: Array[float] = []
 var traffic_turn_paths: Array[PackedVector3Array] = []
 var traffic_turn_lengths: Array[float] = []
+var traffic_turn_centers: Array[Vector3] = []
+var traffic_route_steps: Array[int] = []
 var traffic_brake_lamps: Array[MeshInstance3D] = []
 var traffic_brake_materials: Array[StandardMaterial3D] = []
 var city_model_count := 0
@@ -120,6 +122,7 @@ func _ready() -> void:
 	_validate_industrial_zone()
 	_validate_traffic_following_response()
 	_validate_traffic_turn_geometry()
+	_validate_traffic_junction_routing()
 	_validate_player_traffic_following_response()
 	_validate_pedestrian_traffic_braking()
 	_validate_traffic_brake_lights()
@@ -1838,6 +1841,9 @@ func _build_traffic() -> void:
 		traffic_turn_progress.append(0.0)
 		traffic_turn_paths.append(PackedVector3Array())
 		traffic_turn_lengths.append(0.0)
+		traffic_turn_centers.append(Vector3.ZERO)
+		traffic_route_steps.append(0)
+		traffic_turn_types[i] = _traffic_route_turn_for(i, 0)
 	print("Loaded detailed CC0 traffic vehicles: ", traffic_model_count, " / ", traffic_cars.size())
 	print("Traffic variety: ", traffic_model_type_count, " distinct CC0 vehicle models across ", traffic_cars.size(), " active traffic cars")
 	print("Configured traffic routes: north-south and east-west with deterministic left, right and straight movements")
@@ -2001,6 +2007,52 @@ func _get_traffic_following_speed(vehicle_index: int, base_speed: float) -> floa
 		return _calculate_traffic_safe_follow_speed(base_speed, nearest_gap)
 	return base_speed
 
+func _get_next_traffic_junction(vehicle_position: Vector3, moves_x: bool, direction_speed: float) -> Vector3:
+	var junction_coordinates: Array[float] = [-160.0, -80.0, 0.0, 80.0, 160.0] if not moves_x else [-160.0, -80.0, 0.0, 160.0]
+	var current_coordinate := vehicle_position.x if moves_x else vehicle_position.z
+	var direction := signf(direction_speed)
+	var nearest_distance := INF
+	var nearest_coordinate := direction * 240.0
+	for junction_coordinate in junction_coordinates:
+		var distance_ahead := (junction_coordinate - current_coordinate) * direction
+		if distance_ahead >= 8.5 and distance_ahead < nearest_distance:
+			nearest_distance = distance_ahead
+			nearest_coordinate = junction_coordinate
+	return Vector3(nearest_coordinate, 0.0, 0.0) if moves_x else Vector3(0.0, 0.0, nearest_coordinate)
+
+func _traffic_route_turn_for(vehicle_index: int, route_step: int) -> int:
+	var pattern := posmod(vehicle_index + route_step * 2, 5)
+	if pattern == 0:
+		return 1
+	if pattern == 3:
+		return -1
+	return 0
+
+func _traffic_has_junction_conflict(vehicle_index: int, junction_center: Vector3, moves_x: bool) -> bool:
+	for other_index in range(traffic_cars.size()):
+		if other_index == vehicle_index:
+			continue
+		var other := traffic_cars[other_index]
+		var offset := other.position - junction_center
+		if absf(offset.x) < 7.0 and absf(offset.z) < 7.0:
+			return true
+		if traffic_turning[other_index]:
+			if traffic_turn_centers[other_index].distance_to(junction_center) < 1.0:
+				return true
+			continue
+		var other_moves_x := traffic_moves_x[other_index]
+		var other_axis_distance := absf((other.position.x if other_moves_x else other.position.z) - (junction_center.x if other_moves_x else junction_center.z))
+		var other_lane_distance := absf((other.position.z if other_moves_x else other.position.x) - (junction_center.z if other_moves_x else junction_center.x))
+		if other_axis_distance > 16.0 or other_lane_distance > 8.0:
+			continue
+		if other_moves_x != moves_x:
+			# Stable index priority prevents two unsignalized approaches from deadlocking.
+			if other_index < vehicle_index or other_axis_distance < 7.0:
+				return true
+		elif traffic_turn_types[vehicle_index] != 0 and traffic_turn_types[other_index] != 0 and signf(traffic_speeds[other_index]) != signf(traffic_speeds[vehicle_index]) and other_index < vehicle_index:
+			return true
+	return false
+
 func _update_traffic(delta: float) -> void:
 	if not is_instance_valid(car):
 		return
@@ -2013,9 +2065,12 @@ func _update_traffic(delta: float) -> void:
 		var moves_x: bool = traffic_moves_x[i]
 		var current_coordinate: float = vehicle.position.x if moves_x else vehicle.position.z
 		var player_coordinate: float = car.global_position.x if moves_x else car.global_position.z
-		var signal_green: bool = traffic_ew_green if moves_x else traffic_ns_green
-		var signal_amber: bool = traffic_ew_amber if moves_x else traffic_ns_amber
-		var stop_line: float = -8.0 if base_speed > 0.0 else 8.0
+		var junction_center := _get_next_traffic_junction(vehicle.position, moves_x, base_speed)
+		var junction_coordinate := junction_center.x if moves_x else junction_center.z
+		var stop_line: float = junction_coordinate - 8.0 if base_speed > 0.0 else junction_coordinate + 8.0
+		var is_signalized_junction := absf(junction_center.x) < 0.1 and absf(junction_center.z) < 0.1
+		var signal_green: bool = (traffic_ew_green if moves_x else traffic_ns_green) if is_signalized_junction else true
+		var signal_amber: bool = (traffic_ew_amber if moves_x else traffic_ns_amber) if is_signalized_junction else false
 		var target_speed: float = _get_traffic_following_speed(i, base_speed)
 		var player_limited_speed := _get_player_traffic_following_speed(i, target_speed)
 		if absf(player_limited_speed) < absf(target_speed):
@@ -2024,14 +2079,19 @@ func _update_traffic(delta: float) -> void:
 		if absf(pedestrian_limited_speed) < absf(target_speed):
 			target_speed = pedestrian_limited_speed
 		var distance_to_stop_line: float = stop_line - current_coordinate if base_speed > 0.0 else current_coordinate - stop_line
-		# A turning vehicle yields at the stop line while the central crossing is occupied.
-		var must_yield_for_pedestrians := traffic_turn_types[i] != 0 and distance_to_stop_line >= 0.0 and distance_to_stop_line <= 18.0 and _has_active_crossing_pedestrians()
+		var must_yield_for_pedestrians := is_signalized_junction and traffic_turn_types[i] != 0 and distance_to_stop_line >= 0.0 and distance_to_stop_line <= 18.0 and _has_active_crossing_pedestrians()
 		if must_yield_for_pedestrians:
 			var yield_distance := maxf(distance_to_stop_line - 2.0, 0.0)
 			var yield_speed := sqrt(2.0 * 5.0 * yield_distance)
 			var yield_limit := minf(absf(target_speed), yield_speed)
 			target_speed = yield_limit if base_speed > 0.0 else -yield_limit
-		var must_stop_for_signal := _traffic_signal_requires_stop(signal_green, signal_amber, distance_to_stop_line, absf(traffic_current_speeds[i]))
+		var must_yield_for_cross_traffic := not is_signalized_junction and distance_to_stop_line >= 0.0 and distance_to_stop_line <= 18.0 and _traffic_has_junction_conflict(i, junction_center, moves_x)
+		if must_yield_for_cross_traffic:
+			var conflict_distance := maxf(distance_to_stop_line - 2.0, 0.0)
+			var conflict_speed := sqrt(2.0 * 4.0 * conflict_distance)
+			var conflict_limit := minf(absf(target_speed), conflict_speed)
+			target_speed = conflict_limit if base_speed > 0.0 else -conflict_limit
+		var must_stop_for_signal := is_signalized_junction and _traffic_signal_requires_stop(signal_green, signal_amber, distance_to_stop_line, absf(traffic_current_speeds[i]))
 		if must_stop_for_signal:
 			var has_passed_stop_line: bool = current_coordinate > stop_line if base_speed > 0.0 else current_coordinate < stop_line
 			if not has_passed_stop_line:
@@ -2050,7 +2110,7 @@ func _update_traffic(delta: float) -> void:
 		var rate: float = 7.5 if absf(target_speed) < absf(traffic_current_speeds[i]) else 3.2
 		traffic_current_speeds[i] = move_toward(traffic_current_speeds[i], target_speed, rate * delta)
 		var next_coordinate: float = current_coordinate + traffic_current_speeds[i] * delta
-		if must_stop_for_signal or must_yield_for_pedestrians:
+		if must_stop_for_signal or must_yield_for_pedestrians or must_yield_for_cross_traffic:
 			if base_speed > 0.0 and current_coordinate <= stop_line and next_coordinate > stop_line:
 				next_coordinate = stop_line
 				traffic_current_speeds[i] = 0.0
@@ -2062,9 +2122,12 @@ func _update_traffic(delta: float) -> void:
 		else:
 			vehicle.position.z = next_coordinate
 		var crossed_stop_line := (base_speed > 0.0 and current_coordinate <= stop_line and next_coordinate > stop_line) or (base_speed < 0.0 and current_coordinate >= stop_line and next_coordinate < stop_line)
-		if crossed_stop_line and traffic_turn_types[i] != 0:
-			_begin_traffic_turn(i)
-			continue
+		if crossed_stop_line:
+			traffic_route_steps[i] += 1
+			if traffic_turn_types[i] != 0:
+				_begin_traffic_turn(i, junction_center)
+				continue
+			traffic_turn_types[i] = _traffic_route_turn_for(i, traffic_route_steps[i])
 		if base_speed > 0.0 and next_coordinate > player_coordinate + 40.0:
 			var respawn_coordinate := player_coordinate - randf_range(180.0, 300.0)
 			if moves_x:
@@ -2117,7 +2180,7 @@ func _make_traffic_turn_path(incoming_direction: Vector3, incoming_lane_offset: 
 	var finish := outgoing * 8.0 + outgoing_lane_offset
 	return PackedVector3Array([start, start + incoming * 5.0, finish - outgoing * 5.0, finish])
 
-func _begin_traffic_turn(vehicle_index: int) -> void:
+func _begin_traffic_turn(vehicle_index: int, junction_center: Vector3) -> void:
 	var vehicle := traffic_cars[vehicle_index]
 	var incoming := Vector3(signf(traffic_speeds[vehicle_index]), 0.0, 0.0) if traffic_moves_x[vehicle_index] else Vector3(0.0, 0.0, signf(traffic_speeds[vehicle_index]))
 	var lane_offset := vehicle.position
@@ -2127,6 +2190,9 @@ func _begin_traffic_turn(vehicle_index: int) -> void:
 		lane_offset.z = 0.0
 	lane_offset.y = 0.0
 	var path := _make_traffic_turn_path(incoming, lane_offset, traffic_turn_types[vehicle_index])
+	for point_index in range(path.size()):
+		path[point_index] += junction_center
+	traffic_turn_centers[vehicle_index] = junction_center
 	traffic_turn_paths[vehicle_index] = path
 	traffic_turn_lengths[vehicle_index] = _traffic_turn_path_length(path)
 	traffic_turn_progress[vehicle_index] = 0.0
@@ -2163,12 +2229,24 @@ func _advance_traffic_turn(vehicle_index: int, delta: float) -> void:
 		var direction_sign := signf(outgoing.x) if traffic_moves_x[vehicle_index] else signf(outgoing.z)
 		traffic_speeds[vehicle_index] = direction_sign * absf(traffic_speeds[vehicle_index])
 		traffic_current_speeds[vehicle_index] = direction_sign * current_speed
-		traffic_turn_types[vehicle_index] = 0
+		traffic_turn_types[vehicle_index] = _traffic_route_turn_for(vehicle_index, traffic_route_steps[vehicle_index])
+		traffic_turn_centers[vehicle_index] = Vector3.ZERO
 		traffic_turning[vehicle_index] = false
 		traffic_turn_progress[vehicle_index] = 0.0
 		traffic_turn_paths[vehicle_index] = PackedVector3Array()
 		traffic_turn_lengths[vehicle_index] = 0.0
 		vehicle.rotation.y = atan2(-outgoing.x, -outgoing.z)
+
+func _validate_traffic_junction_routing() -> void:
+	var eastbound := _get_next_traffic_junction(Vector3(12.0, 0.0, 3.0), true, 10.0)
+	var westbound := _get_next_traffic_junction(Vector3(-12.0, 0.0, -3.0), true, -10.0)
+	var northbound := _get_next_traffic_junction(Vector3(3.0, 0.0, 12.0), false, 10.0)
+	var southbound := _get_next_traffic_junction(Vector3(-3.0, 0.0, -12.0), false, -10.0)
+	var valid := absf(eastbound.x - 160.0) < 0.01 and absf(westbound.x + 80.0) < 0.01 and absf(northbound.z - 80.0) < 0.01 and absf(southbound.z + 80.0) < 0.01
+	if not valid:
+		push_error("Traffic junction routing test failed: route planner selected an incorrect next intersection for one or more approach directions")
+	else:
+		print("Traffic junction routing test passed: traffic selects upcoming grid intersections in all four travel directions and avoids the grade-separated eastern underpass crossing")
 
 func _validate_traffic_turn_geometry() -> void:
 	var incoming_directions: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]
