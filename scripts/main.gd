@@ -2024,7 +2024,8 @@ func _update_traffic(delta: float) -> void:
 			target_speed = pedestrian_limited_speed
 		var distance_to_stop_line: float = stop_line - current_coordinate if base_speed > 0.0 else current_coordinate - stop_line
 		# A turning vehicle yields at the stop line while the central crossing is occupied.
-		if traffic_turn_types[i] != 0 and distance_to_stop_line >= 0.0 and distance_to_stop_line <= 18.0 and _has_active_crossing_pedestrians():
+		var must_yield_for_pedestrians := traffic_turn_types[i] != 0 and distance_to_stop_line >= 0.0 and distance_to_stop_line <= 18.0 and _has_active_crossing_pedestrians()
+		if must_yield_for_pedestrians:
 			var yield_distance := maxf(distance_to_stop_line - 2.0, 0.0)
 			var yield_speed := sqrt(2.0 * 5.0 * yield_distance)
 			var yield_limit := minf(absf(target_speed), yield_speed)
@@ -2048,7 +2049,7 @@ func _update_traffic(delta: float) -> void:
 		var rate: float = 7.5 if absf(target_speed) < absf(traffic_current_speeds[i]) else 3.2
 		traffic_current_speeds[i] = move_toward(traffic_current_speeds[i], target_speed, rate * delta)
 		var next_coordinate: float = current_coordinate + traffic_current_speeds[i] * delta
-		if must_stop_for_signal:
+		if must_stop_for_signal or must_yield_for_pedestrians:
 			if base_speed > 0.0 and current_coordinate <= stop_line and next_coordinate > stop_line:
 				next_coordinate = stop_line
 				traffic_current_speeds[i] = 0.0
@@ -2171,12 +2172,12 @@ func _advance_traffic_turn(vehicle_index: int, delta: float) -> void:
 func _validate_traffic_turn_geometry() -> void:
 	var incoming := Vector3.RIGHT
 	var lane_offset := Vector3(0.0, 0.0, -3.0)
-	var left_path := _make_traffic_turn_path(incoming, lane_offset, 1)
-	var right_path := _make_traffic_turn_path(incoming, lane_offset, -1)
-	var straight_tangent := _traffic_turn_tangent(left_path, 0.0).normalized()
-	var exit_tangent := _traffic_turn_tangent(left_path, 1.0).normalized()
+	var right_path := _make_traffic_turn_path(incoming, lane_offset, 1)
+	var left_path := _make_traffic_turn_path(incoming, lane_offset, -1)
+	var entry_tangent := _traffic_turn_tangent(right_path, 0.0).normalized()
 	var right_exit_tangent := _traffic_turn_tangent(right_path, 1.0).normalized()
-	var valid := left_path.size() == 4 and right_path.size() == 4 and left_path[0].distance_to(Vector3(-8.0, 0.0, -3.0)) < 0.01 and left_path[3].distance_to(Vector3(3.0, 0.0, -8.0)) < 0.01 and straight_tangent.dot(Vector3.RIGHT) > 0.99 and exit_tangent.dot(Vector3.BACK) > 0.99 and right_exit_tangent.dot(Vector3.FORWARD) > 0.99 and _traffic_turn_path_length(left_path) > 16.0 and _traffic_turn_path_length(right_path) > 16.0
+	var left_exit_tangent := _traffic_turn_tangent(left_path, 1.0).normalized()
+	var valid := left_path.size() == 4 and right_path.size() == 4 and right_path[0].distance_to(Vector3(-8.0, 0.0, -3.0)) < 0.01 and right_path[3].distance_to(Vector3(-3.0, 0.0, -8.0)) < 0.01 and left_path[3].distance_to(Vector3(3.0, 0.0, 8.0)) < 0.01 and entry_tangent.dot(Vector3.RIGHT) > 0.99 and right_exit_tangent.dot(Vector3.FORWARD) > 0.99 and left_exit_tangent.dot(Vector3.BACK) > 0.99 and _traffic_turn_path_length(left_path) > 16.0 and _traffic_turn_path_length(right_path) > 16.0
 	if not valid:
 		push_error("Traffic turn geometry test failed: left and right cubic routes must join the approach and exit lanes with aligned tangents")
 	else:
