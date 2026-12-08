@@ -348,6 +348,10 @@ jobs:
             echo "Same-lane traffic queue-following validation failed."
             exit 1
           fi
+          if ! grep -F "Player traffic following test passed: same-lane traffic slows behind the player and preserves a 7.5m buffer in both directions" runtime-check.log; then
+            echo "Player-aware traffic following validation failed."
+            exit 1
+          fi
           if ! grep -F "Amber signal decision test passed: vehicles stop when safe and proceed through late amber without abrupt braking" runtime-check.log; then
             echo "Traffic amber signal decision validation failed."
             exit 1
