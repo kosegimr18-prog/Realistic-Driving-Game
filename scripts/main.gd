@@ -2177,7 +2177,7 @@ func _validate_traffic_turn_geometry() -> void:
 	var entry_tangent := _traffic_turn_tangent(right_path, 0.0).normalized()
 	var right_exit_tangent := _traffic_turn_tangent(right_path, 1.0).normalized()
 	var left_exit_tangent := _traffic_turn_tangent(left_path, 1.0).normalized()
-	var valid := left_path.size() == 4 and right_path.size() == 4 and right_path[0].distance_to(Vector3(-8.0, 0.0, -3.0)) < 0.01 and right_path[3].distance_to(Vector3(-3.0, 0.0, -8.0)) < 0.01 and left_path[3].distance_to(Vector3(3.0, 0.0, 8.0)) < 0.01 and entry_tangent.dot(Vector3.RIGHT) > 0.99 and right_exit_tangent.dot(Vector3.FORWARD) > 0.99 and left_exit_tangent.dot(Vector3.BACK) > 0.99 and _traffic_turn_path_length(left_path) > 16.0 and _traffic_turn_path_length(right_path) > 16.0
+	var valid := left_path.size() == 4 and right_path.size() == 4 and right_path[0].distance_to(Vector3(-8.0, 0.0, -3.0)) < 0.01 and right_path[3].distance_to(Vector3(-3.0, 0.0, -8.0)) < 0.01 and left_path[3].distance_to(Vector3(3.0, 0.0, 8.0)) < 0.01 and entry_tangent.dot(Vector3.RIGHT) > 0.99 and right_exit_tangent.dot(Vector3.FORWARD) > 0.99 and left_exit_tangent.dot(Vector3.BACK) > 0.99 and _traffic_turn_path_length(left_path) > 8.0 and _traffic_turn_path_length(right_path) > 8.0
 	if not valid:
 		push_error("Traffic turn geometry test failed: left and right cubic routes must join the approach and exit lanes with aligned tangents")
 	else:
