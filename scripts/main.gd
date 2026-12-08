@@ -1130,10 +1130,10 @@ func _build_underpass_tunnel() -> void:
 	for dash_z in [-15.0, -5.0, 5.0, 15.0]:
 		_make_box(Vector3(road_x, -4.5625, dash_z), Vector3(0.14, 0.025, 2.4), Color.WHITE, false, edge_material)
 	for dash_z in [-52.0, -41.0, -30.0]:
-		var north_dash_y := -2.5 - sin(ramp_angle) * (dash_z + 41.0) + 0.1875
+		var north_dash_y: float = -2.5 - sin(ramp_angle) * (dash_z + 41.0) + 0.1875
 		_make_oriented_box(Vector3(road_x, north_dash_y, dash_z), Vector3(0.14, 0.025, 2.6), Color.WHITE, Basis(Vector3.RIGHT, ramp_angle), false, edge_material)
 	for dash_z in [30.0, 41.0, 52.0]:
-		var south_dash_y := -2.5 + sin(ramp_angle) * (dash_z - 41.0) + 0.1875
+		var south_dash_y: float = -2.5 + sin(ramp_angle) * (dash_z - 41.0) + 0.1875
 		_make_oriented_box(Vector3(road_x, south_dash_y, dash_z), Vector3(0.14, 0.025, 2.6), Color.WHITE, Basis(Vector3.RIGHT, -ramp_angle), false, edge_material)
 
 	# High-visibility portal markers make both openings readable from the approach.
