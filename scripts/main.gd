@@ -1745,7 +1745,7 @@ func _update_traffic(delta: float) -> void:
 				else:
 					# Smooth braking uses stopping distance and the signal for the vehicle's own road.
 					var safe_speed: float = sqrt(2.0 * 7.0 * stopping_distance)
-					var limited_speed: float = min(absf(base_speed), safe_speed)
+					var limited_speed: float = minf(absf(target_speed), safe_speed)
 					target_speed = limited_speed if base_speed > 0.0 else -limited_speed
 		var rate: float = 7.5 if absf(target_speed) < absf(traffic_current_speeds[i]) else 3.2
 		traffic_current_speeds[i] = move_toward(traffic_current_speeds[i], target_speed, rate * delta)
