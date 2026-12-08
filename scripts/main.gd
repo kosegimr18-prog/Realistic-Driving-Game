@@ -36,6 +36,8 @@ var traffic_cars: Array[Node3D] = []
 var traffic_speeds: Array[float] = []
 var traffic_current_speeds: Array[float] = []
 var traffic_moves_x: Array[bool] = []
+var traffic_brake_lamps: Array[MeshInstance3D] = []
+var traffic_brake_materials: Array[StandardMaterial3D] = []
 var city_model_count := 0
 var traffic_model_count := 0
 var traffic_model_type_count := 0
@@ -101,6 +103,7 @@ func _ready() -> void:
 	_validate_tunnel_geometry()
 	_validate_industrial_zone()
 	_validate_traffic_following_response()
+	_validate_traffic_brake_lights()
 	print("Chase camera collision avoidance: ray query shortens the camera arm before nearby geometry")
 	print("Chase camera obstruction response: snap inward immediately and ease outward after clearance")
 	_apply_graphics_quality()
@@ -1667,6 +1670,23 @@ func _build_traffic() -> void:
 		traffic_body.add_child(traffic_collision)
 		vehicle.add_child(traffic_body)
 
+		# Rear brake lamps are added to every traffic model in its local vehicle frame.
+		for lamp_side in [-0.62, 0.62]:
+			var brake_lamp := MeshInstance3D.new()
+			var brake_lamp_mesh := BoxMesh.new()
+			brake_lamp_mesh.size = Vector3(0.27, 0.15, 0.07)
+			brake_lamp.mesh = brake_lamp_mesh
+			brake_lamp.position = Vector3(lamp_side, 0.82, 2.02)
+			var brake_material := StandardMaterial3D.new()
+			brake_material.albedo_color = Color(0.24, 0.012, 0.008)
+			brake_material.emission_enabled = true
+			brake_material.emission = Color(1.0, 0.018, 0.008)
+			brake_material.emission_energy_multiplier = 0.04
+			brake_lamp.material_override = brake_material
+			vehicle.add_child(brake_lamp)
+			traffic_brake_lamps.append(brake_lamp)
+			traffic_brake_materials.append(brake_material)
+
 		var signed_speed: float = (8.0 + float(i % 3) * 2.2) * (1.0 if oncoming else -0.72)
 		if is_east_west:
 			var start_x: float = -55.0 - float(lane_index) * 48.0 if oncoming else 55.0 + float(lane_index) * 48.0
@@ -1685,6 +1705,19 @@ func _build_traffic() -> void:
 	print("Traffic variety: ", traffic_model_type_count, " distinct CC0 vehicle models across ", traffic_cars.size(), " active traffic cars")
 	print("Configured traffic routes: north-south and east-west")
 	print("Traffic collision bodies: ", traffic_collision_body_count, " moving solid vehicle colliders on the player collision layer")
+	print("Traffic brake lighting: ", traffic_brake_lamps.size() / 2, " vehicles with paired deceleration-responsive rear lamps")
+
+func _should_traffic_brake_lights(current_speed: float, target_speed: float) -> bool:
+	return absf(target_speed) < absf(current_speed) - 0.25
+
+func _validate_traffic_brake_lights() -> void:
+	var braking := _should_traffic_brake_lights(10.0, 4.0)
+	var accelerating := _should_traffic_brake_lights(4.0, 8.0)
+	var steady := _should_traffic_brake_lights(6.0, 6.0)
+	if not braking or accelerating or steady:
+		push_error("Traffic brake lamp test failed: lamps must activate only during meaningful deceleration")
+	else:
+		print("Traffic brake lamp test passed: rear lamps activate on deceleration and remain dim while cruising or accelerating")
 
 func _calculate_traffic_safe_follow_speed(base_speed: float, gap: float) -> float:
 	# Keep a 5m standstill buffer and brake progressively as the gap closes.
@@ -1752,6 +1785,11 @@ func _update_traffic(delta: float) -> void:
 					var safe_speed: float = sqrt(2.0 * 7.0 * stopping_distance)
 					var limited_speed: float = minf(absf(target_speed), safe_speed)
 					target_speed = limited_speed if base_speed > 0.0 else -limited_speed
+		var is_braking := _should_traffic_brake_lights(traffic_current_speeds[i], target_speed)
+		for lamp_index in range(2):
+			var material_index := i * 2 + lamp_index
+			if material_index < traffic_brake_materials.size():
+				traffic_brake_materials[material_index].emission_energy_multiplier = 1.8 if is_braking else 0.04
 		var rate: float = 7.5 if absf(target_speed) < absf(traffic_current_speeds[i]) else 3.2
 		traffic_current_speeds[i] = move_toward(traffic_current_speeds[i], target_speed, rate * delta)
 		var next_coordinate: float = current_coordinate + traffic_current_speeds[i] * delta
