@@ -336,6 +336,10 @@ jobs:
             echo "The north-south and east-west traffic routes were not configured."
             exit 1
           fi
+          if ! grep -F "Traffic following test passed: same-lane cars preserve a 5m buffer and progressively slow for queues in both directions" runtime-check.log; then
+            echo "Same-lane traffic queue-following validation failed."
+            exit 1
+          fi
           if ! grep -F "Built working traffic signal heads: 4" runtime-check.log; then
             echo "The four traffic signal heads were not created."
             exit 1
