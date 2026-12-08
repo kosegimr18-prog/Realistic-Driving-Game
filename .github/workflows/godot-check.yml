@@ -352,7 +352,7 @@ jobs:
             echo "Player-aware traffic following validation failed."
             exit 1
           fi
-          if ! grep -F "Pedestrian traffic braking test passed: vehicles slow progressively and stop 6m before an occupied crosswalk in both directions" runtime-check.log; then
+          if ! grep -F "Pedestrian traffic braking test passed: both road axes detect pedestrians in-lane and brake progressively to a 6m buffer" runtime-check.log; then
             echo "Pedestrian-aware traffic braking validation failed."
             exit 1
           fi
