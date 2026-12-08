@@ -356,6 +356,10 @@ jobs:
             echo "Multi-junction traffic route selection validation failed."
             exit 1
           fi
+          if ! grep -F "Traffic lane assignment test passed: east, west, north and south traffic occupy the correct right-hand lanes" runtime-check.log; then
+            echo "Right-hand traffic lane assignment validation failed."
+            exit 1
+          fi
           if ! grep -F "Player traffic following test passed: same-lane traffic slows behind the player and preserves a 7.5m buffer in both directions" runtime-check.log; then
             echo "Player-aware traffic following validation failed."
             exit 1
