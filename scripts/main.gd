@@ -36,6 +36,11 @@ var traffic_cars: Array[Node3D] = []
 var traffic_speeds: Array[float] = []
 var traffic_current_speeds: Array[float] = []
 var traffic_moves_x: Array[bool] = []
+var traffic_turn_types: Array[int] = []
+var traffic_turning: Array[bool] = []
+var traffic_turn_progress: Array[float] = []
+var traffic_turn_paths: Array[PackedVector3Array] = []
+var traffic_turn_lengths: Array[float] = []
 var traffic_brake_lamps: Array[MeshInstance3D] = []
 var traffic_brake_materials: Array[StandardMaterial3D] = []
 var city_model_count := 0
@@ -114,6 +119,7 @@ func _ready() -> void:
 	_validate_tunnel_geometry()
 	_validate_industrial_zone()
 	_validate_traffic_following_response()
+	_validate_traffic_turn_geometry()
 	_validate_player_traffic_following_response()
 	_validate_pedestrian_traffic_braking()
 	_validate_traffic_brake_lights()
@@ -1724,7 +1730,8 @@ func _build_traffic() -> void:
 			if imported_traffic != null:
 				imported_traffic.name = "CC0_Traffic_Model_%02d" % (i % maxi(traffic_model_type_count, 1))
 				# Mint traffic models face local -Z; align their long axis with the active road.
-				imported_traffic.rotation.y = -PI / 2.0 if not traffic_scenes.is_empty() and is_east_west else 0.0 if not traffic_scenes.is_empty() else (0.0 if is_east_west else PI / 2.0)
+				# Imported CC0 traffic faces local -Z; parent yaw now controls every road direction and turn.
+				imported_traffic.rotation.y = 0.0 if not traffic_scenes.is_empty() else PI / 2.0
 				imported_traffic.scale = Vector3.ONE * 2.35 if not traffic_scenes.is_empty() else Vector3.ONE
 				imported_traffic.position.y = 0.12 if not traffic_scenes.is_empty() else 0.21
 				_disable_city_collisions(imported_traffic)
@@ -1815,19 +1822,24 @@ func _build_traffic() -> void:
 		if is_east_west:
 			var start_x: float = -55.0 - float(lane_index) * 48.0 if oncoming else 55.0 + float(lane_index) * 48.0
 			vehicle.position = Vector3(start_x, 0.0, -3.0 if oncoming else 3.0)
-			vehicle.rotation.y = 0.0 if oncoming else PI
 		else:
 			var start_z: float = -55.0 - float(lane_index) * 48.0 if oncoming else 55.0 + float(lane_index) * 48.0
 			vehicle.position = Vector3(-3.0 if oncoming else 3.0, 0.0, start_z)
-			vehicle.rotation.y = PI if oncoming else 0.0
+		var initial_direction := Vector3(signf(signed_speed), 0.0, 0.0) if is_east_west else Vector3(0.0, 0.0, signf(signed_speed))
+		vehicle.rotation.y = atan2(-initial_direction.x, -initial_direction.z)
 		add_child(vehicle)
 		traffic_cars.append(vehicle)
 		traffic_speeds.append(signed_speed)
 		traffic_current_speeds.append(signed_speed)
 		traffic_moves_x.append(is_east_west)
+		traffic_turn_types.append(1 if i % 3 == 0 else -1 if i % 3 == 1 else 0)
+		traffic_turning.append(false)
+		traffic_turn_progress.append(0.0)
+		traffic_turn_paths.append(PackedVector3Array())
+		traffic_turn_lengths.append(0.0)
 	print("Loaded detailed CC0 traffic vehicles: ", traffic_model_count, " / ", traffic_cars.size())
 	print("Traffic variety: ", traffic_model_type_count, " distinct CC0 vehicle models across ", traffic_cars.size(), " active traffic cars")
-	print("Configured traffic routes: north-south and east-west")
+	print("Configured traffic routes: north-south and east-west with deterministic left, right and straight movements")
 	print("Traffic collision bodies: ", traffic_collision_body_count, " moving solid vehicle colliders on the player collision layer")
 	print("Traffic brake lighting: ", traffic_brake_lamps.size() / 2, " vehicles with paired deceleration-responsive rear lamps")
 
@@ -1993,6 +2005,9 @@ func _update_traffic(delta: float) -> void:
 		return
 	for i in range(traffic_cars.size()):
 		var vehicle := traffic_cars[i]
+		if traffic_turning[i]:
+			_advance_traffic_turn(i, delta)
+			continue
 		var base_speed: float = traffic_speeds[i]
 		var moves_x: bool = traffic_moves_x[i]
 		var current_coordinate: float = vehicle.position.x if moves_x else vehicle.position.z
@@ -2008,6 +2023,12 @@ func _update_traffic(delta: float) -> void:
 		if absf(pedestrian_limited_speed) < absf(target_speed):
 			target_speed = pedestrian_limited_speed
 		var distance_to_stop_line: float = stop_line - current_coordinate if base_speed > 0.0 else current_coordinate - stop_line
+		# A turning vehicle yields at the stop line while the central crossing is occupied.
+		if traffic_turn_types[i] != 0 and distance_to_stop_line >= 0.0 and distance_to_stop_line <= 18.0 and _has_active_crossing_pedestrians():
+			var yield_distance := maxf(distance_to_stop_line - 2.0, 0.0)
+			var yield_speed := sqrt(2.0 * 5.0 * yield_distance)
+			var yield_limit := minf(absf(target_speed), yield_speed)
+			target_speed = yield_limit if base_speed > 0.0 else -yield_limit
 		var must_stop_for_signal := _traffic_signal_requires_stop(signal_green, signal_amber, distance_to_stop_line, absf(traffic_current_speeds[i]))
 		if must_stop_for_signal:
 			var has_passed_stop_line: bool = current_coordinate > stop_line if base_speed > 0.0 else current_coordinate < stop_line
@@ -2016,7 +2037,6 @@ func _update_traffic(delta: float) -> void:
 				if stopping_distance <= 0.0:
 					target_speed = 0.0
 				else:
-					# Smooth braking uses stopping distance and the signal for the vehicle's own road.
 					var safe_speed: float = sqrt(2.0 * 7.0 * stopping_distance)
 					var limited_speed: float = minf(absf(target_speed), safe_speed)
 					target_speed = limited_speed if base_speed > 0.0 else -limited_speed
@@ -2028,7 +2048,6 @@ func _update_traffic(delta: float) -> void:
 		var rate: float = 7.5 if absf(target_speed) < absf(traffic_current_speeds[i]) else 3.2
 		traffic_current_speeds[i] = move_toward(traffic_current_speeds[i], target_speed, rate * delta)
 		var next_coordinate: float = current_coordinate + traffic_current_speeds[i] * delta
-		# Clamp at the stop line so long frames cannot let a car jump a red light.
 		if must_stop_for_signal:
 			if base_speed > 0.0 and current_coordinate <= stop_line and next_coordinate > stop_line:
 				next_coordinate = stop_line
@@ -2040,21 +2059,128 @@ func _update_traffic(delta: float) -> void:
 			vehicle.position.x = next_coordinate
 		else:
 			vehicle.position.z = next_coordinate
-		var respawn_coordinate: float = current_coordinate
+		var crossed_stop_line := (base_speed > 0.0 and current_coordinate <= stop_line and next_coordinate > stop_line) or (base_speed < 0.0 and current_coordinate >= stop_line and next_coordinate < stop_line)
+		if crossed_stop_line and traffic_turn_types[i] != 0:
+			_begin_traffic_turn(i)
+			continue
 		if base_speed > 0.0 and next_coordinate > player_coordinate + 40.0:
-			respawn_coordinate = player_coordinate - randf_range(180.0, 300.0)
+			var respawn_coordinate := player_coordinate - randf_range(180.0, 300.0)
 			if moves_x:
 				vehicle.position.x = respawn_coordinate
 			else:
 				vehicle.position.z = respawn_coordinate
 			traffic_current_speeds[i] = base_speed
 		elif base_speed < 0.0 and next_coordinate < player_coordinate - 300.0:
-			respawn_coordinate = player_coordinate + randf_range(55.0, 150.0)
+			var respawn_coordinate := player_coordinate + randf_range(55.0, 150.0)
 			if moves_x:
 				vehicle.position.x = respawn_coordinate
 			else:
 				vehicle.position.z = respawn_coordinate
 			traffic_current_speeds[i] = base_speed
+
+func _has_active_crossing_pedestrians() -> bool:
+	for active in crossing_pedestrian_active:
+		if active:
+			return true
+	return false
+
+func _traffic_turn_bezier(path: PackedVector3Array, progress: float) -> Vector3:
+	var t := clampf(progress, 0.0, 1.0)
+	var inverse_t := 1.0 - t
+	return path[0] * (inverse_t * inverse_t * inverse_t) + path[1] * (3.0 * inverse_t * inverse_t * t) + path[2] * (3.0 * inverse_t * t * t) + path[3] * (t * t * t)
+
+func _traffic_turn_tangent(path: PackedVector3Array, progress: float) -> Vector3:
+	var t := clampf(progress, 0.0, 1.0)
+	var inverse_t := 1.0 - t
+	return (path[1] - path[0]) * (3.0 * inverse_t * inverse_t) + (path[2] - path[1]) * (6.0 * inverse_t * t) + (path[3] - path[2]) * (3.0 * t * t)
+
+func _traffic_turn_path_length(path: PackedVector3Array) -> float:
+	var total_length := 0.0
+	var previous := path[0]
+	for step in range(1, 25):
+		var point := _traffic_turn_bezier(path, float(step) / 24.0)
+		total_length += previous.distance_to(point)
+		previous = point
+	return total_length
+
+func _make_traffic_turn_path(incoming_direction: Vector3, incoming_lane_offset: Vector3, turn_sign: int) -> PackedVector3Array:
+	var incoming := incoming_direction.normalized()
+	var outgoing := incoming.rotated(Vector3.UP, float(turn_sign) * PI / 2.0).normalized()
+	var lateral_in := Vector3.UP.cross(incoming).normalized()
+	var lane_sign := signf(incoming_lane_offset.dot(lateral_in))
+	if is_zero_approx(lane_sign):
+		lane_sign = 1.0
+	var outgoing_lane_offset := Vector3.UP.cross(outgoing).normalized() * 3.0 * lane_sign
+	var start := -incoming * 8.0 + incoming_lane_offset
+	var finish := outgoing * 8.0 + outgoing_lane_offset
+	return PackedVector3Array([start, start + incoming * 5.0, finish - outgoing * 5.0, finish])
+
+func _begin_traffic_turn(vehicle_index: int) -> void:
+	var vehicle := traffic_cars[vehicle_index]
+	var incoming := Vector3(signf(traffic_speeds[vehicle_index]), 0.0, 0.0) if traffic_moves_x[vehicle_index] else Vector3(0.0, 0.0, signf(traffic_speeds[vehicle_index]))
+	var lane_offset := vehicle.position
+	if traffic_moves_x[vehicle_index]:
+		lane_offset.x = 0.0
+	else:
+		lane_offset.z = 0.0
+	lane_offset.y = 0.0
+	var path := _make_traffic_turn_path(incoming, lane_offset, traffic_turn_types[vehicle_index])
+	traffic_turn_paths[vehicle_index] = path
+	traffic_turn_lengths[vehicle_index] = _traffic_turn_path_length(path)
+	traffic_turn_progress[vehicle_index] = 0.0
+	traffic_turning[vehicle_index] = true
+	vehicle.position = path[0]
+	traffic_current_speeds[vehicle_index] = absf(traffic_current_speeds[vehicle_index])
+
+func _advance_traffic_turn(vehicle_index: int, delta: float) -> void:
+	var vehicle := traffic_cars[vehicle_index]
+	var path := traffic_turn_paths[vehicle_index]
+	if path.size() != 4 or traffic_turn_lengths[vehicle_index] <= 0.01:
+		traffic_turning[vehicle_index] = false
+		return
+	var yielding := _has_active_crossing_pedestrians()
+	var target_speed := 0.0 if yielding else absf(traffic_speeds[vehicle_index])
+	var current_speed := absf(traffic_current_speeds[vehicle_index])
+	var rate := 7.5 if yielding else 3.2
+	current_speed = move_toward(current_speed, target_speed, rate * delta)
+	traffic_current_speeds[vehicle_index] = current_speed
+	for lamp_index in range(2):
+		var material_index := vehicle_index * 2 + lamp_index
+		if material_index < traffic_brake_materials.size():
+			traffic_brake_materials[material_index].emission_energy_multiplier = 1.8 if yielding and current_speed > 0.05 else 0.04
+	if current_speed <= 0.01:
+		return
+	traffic_turn_progress[vehicle_index] = minf(traffic_turn_progress[vehicle_index] + current_speed * delta / traffic_turn_lengths[vehicle_index], 1.0)
+	var progress := traffic_turn_progress[vehicle_index]
+	vehicle.position = _traffic_turn_bezier(path, progress)
+	var tangent := _traffic_turn_tangent(path, progress).normalized()
+	vehicle.rotation.y = atan2(-tangent.x, -tangent.z)
+	if progress >= 1.0:
+		var outgoing := (path[3] - path[2]).normalized()
+		traffic_moves_x[vehicle_index] = absf(outgoing.x) > absf(outgoing.z)
+		var direction_sign := signf(outgoing.x) if traffic_moves_x[vehicle_index] else signf(outgoing.z)
+		traffic_speeds[vehicle_index] = direction_sign * absf(traffic_speeds[vehicle_index])
+		traffic_current_speeds[vehicle_index] = direction_sign * current_speed
+		traffic_turn_types[vehicle_index] = 0
+		traffic_turning[vehicle_index] = false
+		traffic_turn_progress[vehicle_index] = 0.0
+		traffic_turn_paths[vehicle_index] = PackedVector3Array()
+		traffic_turn_lengths[vehicle_index] = 0.0
+		vehicle.rotation.y = atan2(-outgoing.x, -outgoing.z)
+
+func _validate_traffic_turn_geometry() -> void:
+	var incoming := Vector3.RIGHT
+	var lane_offset := Vector3(0.0, 0.0, -3.0)
+	var left_path := _make_traffic_turn_path(incoming, lane_offset, 1)
+	var right_path := _make_traffic_turn_path(incoming, lane_offset, -1)
+	var straight_tangent := _traffic_turn_tangent(left_path, 0.0).normalized()
+	var exit_tangent := _traffic_turn_tangent(left_path, 1.0).normalized()
+	var right_exit_tangent := _traffic_turn_tangent(right_path, 1.0).normalized()
+	var valid := left_path.size() == 4 and right_path.size() == 4 and left_path[0].distance_to(Vector3(-8.0, 0.0, -3.0)) < 0.01 and left_path[3].distance_to(Vector3(3.0, 0.0, -8.0)) < 0.01 and straight_tangent.dot(Vector3.RIGHT) > 0.99 and exit_tangent.dot(Vector3.BACK) > 0.99 and right_exit_tangent.dot(Vector3.FORWARD) > 0.99 and _traffic_turn_path_length(left_path) > 16.0 and _traffic_turn_path_length(right_path) > 16.0
+	if not valid:
+		push_error("Traffic turn geometry test failed: left and right cubic routes must join the approach and exit lanes with aligned tangents")
+	else:
+		print("Traffic turn geometry test passed: left/right Bézier paths join perpendicular lanes with continuous entry and exit headings")
 
 func _build_street_props() -> void:
 	# Instanced geometry keeps repeated city props light enough for Android.
