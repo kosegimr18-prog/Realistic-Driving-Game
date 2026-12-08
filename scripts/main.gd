@@ -1584,6 +1584,7 @@ func _build_traffic() -> void:
 		Color(0.42, 0.18, 0.48), Color(0.78, 0.34, 0.1)
 	]
 	# Six vehicles use the north-south avenue; four more feed the cross street.
+	var traffic_collision_body_count := 0
 	for i in range(10):
 		var is_east_west: bool = i >= 6
 		var lane_index: int = int((i - 6) / 2) if is_east_west else int(i / 2)
@@ -1652,9 +1653,12 @@ func _build_traffic() -> void:
 				lamp.material_override = headlights
 				vehicle.add_child(lamp)
 
-		var traffic_body := Area3D.new()
-		traffic_body.collision_layer = 2
-		traffic_body.collision_mask = 1
+		# Animatable bodies move with their traffic parent and physically block the player car.
+		var traffic_body := AnimatableBody3D.new()
+		traffic_body.collision_layer = 1
+		traffic_body.collision_mask = 0
+		traffic_body.sync_to_physics = true
+		traffic_collision_body_count += 1
 		var traffic_collision := CollisionShape3D.new()
 		var traffic_shape := BoxShape3D.new()
 		traffic_shape.size = Vector3(1.85, 1.0, 4.0)
@@ -1680,6 +1684,7 @@ func _build_traffic() -> void:
 	print("Loaded detailed CC0 traffic vehicles: ", traffic_model_count, " / ", traffic_cars.size())
 	print("Traffic variety: ", traffic_model_type_count, " distinct CC0 vehicle models across ", traffic_cars.size(), " active traffic cars")
 	print("Configured traffic routes: north-south and east-west")
+	print("Traffic collision bodies: ", traffic_collision_body_count, " moving solid vehicle colliders on the player collision layer")
 
 func _calculate_traffic_safe_follow_speed(base_speed: float, gap: float) -> float:
 	# Keep a 5m standstill buffer and brake progressively as the gap closes.
