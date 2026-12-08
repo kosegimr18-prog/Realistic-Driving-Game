@@ -352,6 +352,10 @@ jobs:
             echo "Curved left/right traffic turn geometry validation failed."
             exit 1
           fi
+          if ! grep -F "Traffic junction routing test passed: traffic selects upcoming grid intersections in all four travel directions and avoids the grade-separated eastern underpass crossing" runtime-check.log; then
+            echo "Multi-junction traffic route selection validation failed."
+            exit 1
+          fi
           if ! grep -F "Player traffic following test passed: same-lane traffic slows behind the player and preserves a 7.5m buffer in both directions" runtime-check.log; then
             echo "Player-aware traffic following validation failed."
             exit 1
