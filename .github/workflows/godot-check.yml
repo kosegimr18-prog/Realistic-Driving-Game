@@ -336,7 +336,7 @@ jobs:
             echo "Seven distinct CC0 traffic models were not loaded."
             exit 1
           fi
-          if ! grep -F "Configured traffic routes: north-south and east-west" runtime-check.log; then
+          if ! grep -F "Configured traffic routes: north-south and east-west with deterministic left, right and straight movements" runtime-check.log; then
             echo "The north-south and east-west traffic routes were not configured."
             exit 1
           fi
@@ -346,6 +346,10 @@ jobs:
           fi
           if ! grep -F "Traffic following test passed: same-lane cars preserve a 5m buffer and progressively slow for queues in both directions" runtime-check.log; then
             echo "Same-lane traffic queue-following validation failed."
+            exit 1
+          fi
+          if ! grep -F "Traffic turn geometry test passed: left/right Bézier paths join perpendicular lanes with continuous entry and exit headings" runtime-check.log; then
+            echo "Curved left/right traffic turn geometry validation failed."
             exit 1
           fi
           if ! grep -F "Player traffic following test passed: same-lane traffic slows behind the player and preserves a 7.5m buffer in both directions" runtime-check.log; then
