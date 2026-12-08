@@ -349,7 +349,7 @@ jobs:
             echo "Suspension-driven chassis response did not initialize."
             exit 1
           fi
-          grep -F "Loaded CC0 city models: 30" runtime-check.log
+          grep -F "Loaded CC0 city models: 42" runtime-check.log
           grep -F "Loaded detailed CC0 traffic vehicles: 18 / 18" runtime-check.log
           grep -F "Traffic distribution: 10 central-avenue vehicles and 8 side-street vehicles across four additional roads" runtime-check.log
           grep -F "Traffic turn obstacle braking test passed: turning vehicles reduce speed progressively and stop when the predicted path is occupied" runtime-check.log
