@@ -352,6 +352,10 @@ jobs:
             echo "Curved left/right traffic turn geometry validation failed."
             exit 1
           fi
+          if ! grep -F "Traffic turn obstacle braking test passed: turning vehicles reduce speed progressively and stop when the predicted path is occupied" runtime-check.log; then
+            echo "Obstacle-aware traffic turn braking validation failed."
+            exit 1
+          fi
           if ! grep -F "Traffic junction routing test passed: central and side-street routes select valid intersections in all four directions while skipping the tunnel and overpass crossings" runtime-check.log; then
             echo "Multi-junction traffic route selection validation failed."
             exit 1
