@@ -177,9 +177,11 @@ func _process(delta: float) -> void:
 			car.set("handbrake_grip", _blend_weather_grip(float(car.get("handbrake_grip")), weather_grip_targets.y, delta))
 		if camera_mode == 1:
 			# Driver eye point sits behind the steering wheel and above the dashboard.
-			var cockpit_eye := car.global_transform * Vector3(0.34, 1.58, 0.48)
+			# Place the eye slightly higher and farther forward so the cockpit camera clears
+			# the dashboard and looks through the windscreen instead of clipping into the cabin.
+			var cockpit_eye := car.global_transform * Vector3(0.42, 1.68, -0.08)
 			camera.global_position = camera.global_position.lerp(cockpit_eye, 1.0 - exp(-14.0 * delta))
-			var cockpit_look := car.global_transform * Vector3(0.12, 1.38, -28.0)
+			var cockpit_look := car.global_transform * Vector3(0.42, 1.48, -32.0)
 			_smooth_camera_look_at(cockpit_look, delta, 14.0)
 		elif camera_mode == 2:
 			var hood_target := car.global_transform * Vector3(0.0, 1.72, -1.48)
@@ -2375,10 +2377,10 @@ func _build_street_props() -> void:
 	bark.roughness = 0.95
 	var trunk_transforms: Array[Transform3D] = []
 	var canopy_mesh := SphereMesh.new()
-	canopy_mesh.radius = 1.0
-	canopy_mesh.height = 2.0
-	canopy_mesh.radial_segments = 12
-	canopy_mesh.rings = 6
+	canopy_mesh.radius = 0.82
+	canopy_mesh.height = 1.65
+	canopy_mesh.radial_segments = 10
+	canopy_mesh.rings = 5
 	var canopy := StandardMaterial3D.new()
 	canopy.albedo_color = Color(0.12, 0.25, 0.14)
 	canopy.roughness = 0.92
@@ -2388,10 +2390,12 @@ func _build_street_props() -> void:
 		for side in [-1, 1]:
 			var x := float(side) * 11.0
 			trunk_transforms.append(Transform3D(Basis(), Vector3(x, 1.4, z)))
-			# Three offset canopy clusters create a fuller silhouette than the old single sphere.
-			canopy_transforms.append(Transform3D(Basis().scaled(Vector3(1.45, 1.35, 1.35)), Vector3(x, 3.35, z)))
-			canopy_transforms.append(Transform3D(Basis().scaled(Vector3(0.95, 0.9, 0.95)), Vector3(x - 0.72, 3.15, z + 0.18)))
-			canopy_transforms.append(Transform3D(Basis().scaled(Vector3(0.92, 0.88, 0.92)), Vector3(x + 0.68, 3.2, z - 0.22)))
+			# Five smaller offset foliage lobes break up the single-ball silhouette.
+			canopy_transforms.append(Transform3D(Basis().scaled(Vector3(1.15, 1.12, 1.12)), Vector3(x, 3.3, z)))
+			canopy_transforms.append(Transform3D(Basis().scaled(Vector3(0.92, 0.9, 0.92)), Vector3(x - 0.78, 3.12, z + 0.22)))
+			canopy_transforms.append(Transform3D(Basis().scaled(Vector3(0.9, 0.88, 0.9)), Vector3(x + 0.76, 3.18, z - 0.24)))
+			canopy_transforms.append(Transform3D(Basis().scaled(Vector3(0.82, 0.86, 0.84)), Vector3(x + 0.12, 4.02, z + 0.18)))
+			canopy_transforms.append(Transform3D(Basis().scaled(Vector3(0.84, 0.82, 0.86)), Vector3(x - 0.24, 3.46, z + 0.78)))
 	# Continue the avenue landscaping along the secondary north-south streets.
 	for road_x in [-160.0, -80.0, 80.0, 160.0]:
 		for i in range(9):
@@ -2399,9 +2403,11 @@ func _build_street_props() -> void:
 			for side in [-1.0, 1.0]:
 				var x: float = float(road_x) + side * 9.0
 				trunk_transforms.append(Transform3D(Basis(), Vector3(x, 1.4, z)))
-				canopy_transforms.append(Transform3D(Basis().scaled(Vector3(1.35, 1.3, 1.3)), Vector3(x, 3.35, z)))
-				canopy_transforms.append(Transform3D(Basis().scaled(Vector3(0.9, 0.86, 0.9)), Vector3(x - 0.65, 3.15, z + 0.15)))
-				canopy_transforms.append(Transform3D(Basis().scaled(Vector3(0.9, 0.86, 0.9)), Vector3(x + 0.65, 3.18, z - 0.15)))
+				canopy_transforms.append(Transform3D(Basis().scaled(Vector3(1.08, 1.08, 1.08)), Vector3(x, 3.3, z)))
+				canopy_transforms.append(Transform3D(Basis().scaled(Vector3(0.86, 0.84, 0.86)), Vector3(x - 0.7, 3.12, z + 0.18)))
+				canopy_transforms.append(Transform3D(Basis().scaled(Vector3(0.84, 0.82, 0.84)), Vector3(x + 0.7, 3.16, z - 0.18)))
+				canopy_transforms.append(Transform3D(Basis().scaled(Vector3(0.78, 0.82, 0.8)), Vector3(x + 0.08, 3.98, z + 0.12)))
+				canopy_transforms.append(Transform3D(Basis().scaled(Vector3(0.8, 0.78, 0.82)), Vector3(x - 0.18, 3.42, z + 0.68)))
 	_add_mesh_multimesh("Street_Tree_Trunks", trunk_mesh, bark, trunk_transforms)
 	_add_mesh_multimesh("Street_Tree_Canopies", canopy_mesh, canopy, canopy_transforms)
 
