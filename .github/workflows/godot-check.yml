@@ -348,7 +348,7 @@ jobs:
             echo "Same-lane traffic queue-following validation failed."
             exit 1
           fi
-          if ! grep -F "Traffic turn geometry test passed: left/right Bézier paths join perpendicular lanes with continuous entry and exit headings" runtime-check.log; then
+          if ! grep -F "Traffic turn geometry test passed: all eight left/right Bézier routes join perpendicular right-hand lanes with continuous entry and exit headings" runtime-check.log; then
             echo "Curved left/right traffic turn geometry validation failed."
             exit 1
           fi
