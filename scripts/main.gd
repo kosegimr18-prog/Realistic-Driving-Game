@@ -2015,7 +2015,8 @@ func _get_next_traffic_junction(vehicle_position: Vector3, moves_x: bool, direct
 	var nearest_distance := INF
 	var nearest_coordinate := direction * 240.0
 	for junction_coordinate in junction_coordinates:
-		var distance_ahead := (junction_coordinate - current_coordinate) * direction
+		var distance_ahead: float = float(junction_coordinate) - current_coordinate
+		distance_ahead *= direction
 		if distance_ahead >= 8.5 and distance_ahead < nearest_distance:
 			nearest_distance = distance_ahead
 			nearest_coordinate = junction_coordinate
