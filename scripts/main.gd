@@ -100,6 +100,7 @@ func _ready() -> void:
 	_validate_overpass_geometry()
 	_validate_tunnel_geometry()
 	_validate_industrial_zone()
+	_validate_traffic_following_response()
 	print("Chase camera collision avoidance: ray query shortens the camera arm before nearby geometry")
 	print("Chase camera obstruction response: snap inward immediately and ease outward after clearance")
 	_apply_graphics_quality()
@@ -1680,6 +1681,49 @@ func _build_traffic() -> void:
 	print("Traffic variety: ", traffic_model_type_count, " distinct CC0 vehicle models across ", traffic_cars.size(), " active traffic cars")
 	print("Configured traffic routes: north-south and east-west")
 
+func _calculate_traffic_safe_follow_speed(base_speed: float, gap: float) -> float:
+	# Keep a 5m standstill buffer and brake progressively as the gap closes.
+	var usable_gap := maxf(gap - 5.0, 0.0)
+	var safe_magnitude := sqrt(2.0 * 4.0 * usable_gap)
+	var limited_magnitude := minf(absf(base_speed), safe_magnitude)
+	return signf(base_speed) * limited_magnitude
+
+func _validate_traffic_following_response() -> void:
+	var open_road := _calculate_traffic_safe_follow_speed(12.0, 40.0)
+	var closing_gap := _calculate_traffic_safe_follow_speed(12.0, 20.0)
+	var stopped_queue := _calculate_traffic_safe_follow_speed(12.0, 5.0)
+	var reverse_lane := _calculate_traffic_safe_follow_speed(-10.0, 12.0)
+	if absf(open_road - 12.0) > 0.01 or closing_gap <= 0.0 or closing_gap >= open_road or absf(stopped_queue) > 0.01 or reverse_lane >= 0.0:
+		push_error("Traffic following test failed: same-lane vehicles must preserve a buffer and brake progressively in both directions")
+	else:
+		print("Traffic following test passed: same-lane cars preserve a 5m buffer and progressively slow for queues in both directions")
+
+func _get_traffic_following_speed(vehicle_index: int, base_speed: float) -> float:
+	if vehicle_index < 0 or vehicle_index >= traffic_cars.size():
+		return base_speed
+	var vehicle := traffic_cars[vehicle_index]
+	var moves_x := traffic_moves_x[vehicle_index]
+	var lane_coordinate := vehicle.position.z if moves_x else vehicle.position.x
+	var current_coordinate := vehicle.position.x if moves_x else vehicle.position.z
+	var nearest_gap := INF
+	for other_index in range(traffic_cars.size()):
+		if other_index == vehicle_index or traffic_moves_x[other_index] != moves_x:
+			continue
+		var other_speed := traffic_speeds[other_index]
+		if signf(other_speed) != signf(base_speed):
+			continue
+		var other := traffic_cars[other_index]
+		var other_lane_coordinate := other.position.z if moves_x else other.position.x
+		if absf(other_lane_coordinate - lane_coordinate) > 0.55:
+			continue
+		var other_coordinate := other.position.x if moves_x else other.position.z
+		var gap := other_coordinate - current_coordinate if base_speed > 0.0 else current_coordinate - other_coordinate
+		if gap > 0.0 and gap < nearest_gap:
+			nearest_gap = gap
+	if nearest_gap < 28.0:
+		return _calculate_traffic_safe_follow_speed(base_speed, nearest_gap)
+	return base_speed
+
 func _update_traffic(delta: float) -> void:
 	if not is_instance_valid(car):
 		return
@@ -1691,7 +1735,7 @@ func _update_traffic(delta: float) -> void:
 		var player_coordinate: float = car.global_position.x if moves_x else car.global_position.z
 		var signal_green: bool = traffic_ew_green if moves_x else traffic_ns_green
 		var stop_line: float = -8.0 if base_speed > 0.0 else 8.0
-		var target_speed: float = base_speed
+		var target_speed: float = _get_traffic_following_speed(i, base_speed)
 		if not signal_green:
 			var has_passed_stop_line: bool = current_coordinate > stop_line if base_speed > 0.0 else current_coordinate < stop_line
 			if not has_passed_stop_line:
