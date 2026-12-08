@@ -75,6 +75,7 @@ func _ready() -> void:
 	_validate_combined_tyre_grip()
 	_validate_fuel_consumption()
 	_validate_engine_rpm_response()
+	_validate_collision_damage_response()
 	_validate_reverse_lamp_logic()
 	_validate_indicator_logic()
 	_validate_drift_yaw_recovery()
@@ -101,6 +102,21 @@ func _exit_tree() -> void:
 	imported_steering_pivot = null
 	wheel_nodes.clear()
 	front_wheels.clear()	
+
+func _calculate_collision_damage(current_damage: float, impact_speed: float) -> float:
+	if impact_speed <= 5.0:
+		return clampf(current_damage, 0.0, 100.0)
+	return clampf(current_damage + (impact_speed - 4.0) * 1.45, 0.0, 100.0)
+
+func _validate_collision_damage_response() -> void:
+	var light_contact := _calculate_collision_damage(10.0, 4.0)
+	var threshold_contact := _calculate_collision_damage(10.0, 5.0)
+	var meaningful_impact := _calculate_collision_damage(10.0, 8.0)
+	var maximum_impact := _calculate_collision_damage(98.0, 40.0)
+	if absf(light_contact - 10.0) > 0.001 or absf(threshold_contact - 10.0) > 0.001 or meaningful_impact <= 10.0 or maximum_impact > 100.0 or maximum_impact < 99.9:
+		push_error("Collision damage test failed: minor contact must not damage the car, meaningful impacts must scale damage and damage must cap at 100 percent")
+	else:
+		print("Collision damage test passed: minor contacts are ignored, meaningful impacts scale damage and condition is capped at 100 percent")
 
 func _physics_process(delta: float) -> void:
 	var forward_input := Input.get_action_strength("accelerate") - Input.get_action_strength("brake")
@@ -198,7 +214,7 @@ func _physics_process(delta: float) -> void:
 			if impact_speed > last_collision_impact:
 				last_collision_impact = impact_speed
 		if last_collision_impact > 5.0:
-			vehicle_damage = clampf(vehicle_damage + (last_collision_impact - 4.0) * 1.45, 0.0, 100.0)
+			vehicle_damage = _calculate_collision_damage(vehicle_damage, last_collision_impact)
 			collision_damage_cooldown = 0.65
 			print("Vehicle collision damage: ", snappedf(vehicle_damage, 0.1), "% | impact ", snappedf(last_collision_impact, 0.1), " m/s")
 	if is_on_floor():
