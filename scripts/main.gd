@@ -2009,7 +2009,7 @@ func _get_traffic_following_speed(vehicle_index: int, base_speed: float) -> floa
 	return base_speed
 
 func _get_next_traffic_junction(vehicle_position: Vector3, moves_x: bool, direction_speed: float) -> Vector3:
-	var junction_coordinates: Array[float] = [-160.0, -80.0, 0.0, 80.0, 160.0] if not moves_x else [-160.0, -80.0, 0.0, 160.0]
+	var junction_coordinates: Array = [-160.0, -80.0, 0.0, 80.0, 160.0] if not moves_x else [-160.0, -80.0, 0.0, 160.0]
 	var current_coordinate := vehicle_position.x if moves_x else vehicle_position.z
 	var direction := signf(direction_speed)
 	var nearest_distance := INF
