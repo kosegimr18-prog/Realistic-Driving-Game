@@ -308,6 +308,7 @@ func _build_environment() -> void:
 	for z in range(-245, 250, 10):
 		_make_box(Vector3(0, 0.045, z), Vector3(0.16, 0.025, 4.0), Color(0.95, 0.88, 0.55), false)
 	_build_street_props()
+	_build_camera_obstruction_proxies()
 	_build_city_details()
 	_build_street_furniture()
 	_build_bus_stops()
@@ -2560,12 +2561,63 @@ func _validate_camera_obstruction_response() -> void:
 	else:
 		print("Camera obstruction response test passed: camera snaps inward before clipping and eases outward after clearance")
 
+func _build_camera_obstruction_proxies() -> void:
+	# Visual-only trees and lamp poles used to have no physics shapes, so the chase-camera
+	# ray passed straight through them. These lightweight layer-2 shapes are camera blockers.
+	var blockers := StaticBody3D.new()
+	blockers.name = "Camera_Only_Street_Obstruction_Proxies"
+	blockers.collision_layer = 2
+	blockers.collision_mask = 0
+	add_child(blockers)
+
+	var tree_positions: Array[Vector3] = []
+	for i in range(32):
+		var z := -224.0 + float(i) * 14.4
+		for side in [-1.0, 1.0]:
+			tree_positions.append(Vector3(side * 11.0, 3.35, z))
+	for road_x in [-160.0, -80.0, 80.0, 160.0]:
+		for i in range(9):
+			var z := -208.0 + float(i) * 52.0
+			for side in [-1.0, 1.0]:
+				tree_positions.append(Vector3(road_x + side * 9.0, 3.35, z))
+
+	for tree_position in tree_positions:
+		var canopy_shape := SphereShape3D.new()
+		canopy_shape.radius = 1.85
+		var canopy_collision := CollisionShape3D.new()
+		canopy_collision.shape = canopy_shape
+		canopy_collision.position = tree_position
+		blockers.add_child(canopy_collision)
+
+	var lamp_positions: Array[Vector3] = []
+	for i in range(20):
+		var z := -220.0 + float(i) * 23.0
+		for side in [-1.0, 1.0]:
+			lamp_positions.append(Vector3(float(side) * 9.35, 2.9, z))
+	for road_x in [-160.0, -80.0, 80.0, 160.0]:
+		for i in range(5):
+			var z := -184.0 + float(i) * 92.0
+			for side in [-1.0, 1.0]:
+				lamp_positions.append(Vector3(road_x + side * 8.8, 2.9, z))
+
+	for lamp_position in lamp_positions:
+		var pole_shape := CylinderShape3D.new()
+		pole_shape.radius = 0.24
+		pole_shape.height = 5.8
+		var pole_collision := CollisionShape3D.new()
+		pole_collision.shape = pole_shape
+		pole_collision.position = lamp_position
+		blockers.add_child(pole_collision)
+
+	print("Camera obstruction proxies: ", tree_positions.size(), " tree canopies and ", lamp_positions.size(), " streetlight poles block chase-camera clipping")
+
+
 func _resolve_camera_obstruction(focus_position: Vector3, desired_position: Vector3) -> Vector3:
 	if not is_instance_valid(car):
 		return desired_position
 	var ray_query := PhysicsRayQueryParameters3D.create(focus_position, desired_position)
 	ray_query.exclude = [car.get_rid()]
-	ray_query.collision_mask = 1
+	ray_query.collision_mask = 3
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray_query)
 	if hit.is_empty():
 		return desired_position
