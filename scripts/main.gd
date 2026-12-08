@@ -260,7 +260,11 @@ func _build_environment() -> void:
 
 	asphalt_material = _create_asphalt_material()
 	# Neutral urban sub-base: avoid the oversized bright-green test-field look.
-	_make_box(Vector3(0, -0.35, 0), Vector3(520, 0.5, 520), Color(0.22, 0.235, 0.24), true)
+	# Split the sub-base around the underpass bore so the player can descend below grade.
+	_make_box(Vector3(-93.25, -0.35, 0.0), Vector3(333.5, 0.5, 520.0), Color(0.22, 0.235, 0.24), true)
+	_make_box(Vector3(173.25, -0.35, 0.0), Vector3(173.5, 0.5, 520.0), Color(0.22, 0.235, 0.24), true)
+	_make_box(Vector3(80.0, -0.35, -160.0), Vector3(13.0, 0.5, 200.0), Color(0.22, 0.235, 0.24), true)
+	_make_box(Vector3(80.0, -0.35, 160.0), Vector3(13.0, 0.5, 200.0), Color(0.22, 0.235, 0.24), true)
 	_make_box(Vector3(0, -0.02, 0), Vector3(12, 0.12, 500), Color(0.12, 0.13, 0.15), false, asphalt_material)
 	for side in [-1, 1]:
 		_make_box(Vector3(side * 6.35, 0.03, 0), Vector3(0.22, 0.08, 500), Color(0.92, 0.9, 0.75), false)
@@ -917,10 +921,19 @@ func _build_city_grid() -> void:
 		for stop_x in [-167.0, -87.0, 73.0, 153.0]:
 			stop_line_marks.append(Transform3D(Basis(), Vector3(stop_x, 0.105, float(road_z))))
 	for road_x in [-160, -80, 80, 160]:
-		_make_box(Vector3(float(road_x), 0.014, 0), Vector3(10.5, 0.14, 500), Color(0.105, 0.112, 0.125), false, asphalt_material)
-		_make_box(Vector3(float(road_x) - 6.7, 0.105, 0), Vector3(2.6, 0.22, 500), Color(0.38, 0.39, 0.38), false)
-		_make_box(Vector3(float(road_x) + 6.7, 0.105, 0), Vector3(2.6, 0.22, 500), Color(0.38, 0.39, 0.38), false)
+		if road_x == 80:
+			# Leave the north/south entry corridor open; the tunnel ramps replace this surface section.
+			for segment_z in [-155.0, 155.0]:
+				_make_box(Vector3(float(road_x), 0.014, segment_z), Vector3(10.5, 0.14, 190.0), Color(0.105, 0.112, 0.125), false, asphalt_material)
+				_make_box(Vector3(float(road_x) - 6.7, 0.105, segment_z), Vector3(2.6, 0.22, 190.0), Color(0.38, 0.39, 0.38), false)
+				_make_box(Vector3(float(road_x) + 6.7, 0.105, segment_z), Vector3(2.6, 0.22, 190.0), Color(0.38, 0.39, 0.38), false)
+		else:
+			_make_box(Vector3(float(road_x), 0.014, 0), Vector3(10.5, 0.14, 500), Color(0.105, 0.112, 0.125), false, asphalt_material)
+			_make_box(Vector3(float(road_x) - 6.7, 0.105, 0), Vector3(2.6, 0.22, 500), Color(0.38, 0.39, 0.38), false)
+			_make_box(Vector3(float(road_x) + 6.7, 0.105, 0), Vector3(2.6, 0.22, 500), Color(0.38, 0.39, 0.38), false)
 		for z in range(-240, 245, 12):
+			if road_x == 80 and z >= -60 and z <= 60:
+				continue
 			lane_marks.append(Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(float(road_x), 0.095, float(z))))
 		# Zebra crossings on both sides of each north-south avenue.
 		for crossing_z in [-167.0, -87.0, 73.0, 153.0]:
@@ -1029,9 +1042,17 @@ func _validate_tunnel_geometry() -> void:
 	var ramp_drop := 4.5
 	var grade := ramp_drop / ramp_length
 	var ramp_angle := asin(grade)
-	var north_drop := (Basis(Vector3.RIGHT, -ramp_angle) * Vector3.FORWARD).y
-	var south_rise := (Basis(Vector3.RIGHT, ramp_angle) * Vector3.FORWARD).y
-	var valid := tunnel_width >= 9.0 and tunnel_clear_height >= 3.3 and grade > 0.0 and grade <= 0.14 and north_drop < 0.0 and south_rise > 0.0
+	var north_ramp := Basis(Vector3.RIGHT, ramp_angle)
+	var south_ramp := Basis(Vector3.RIGHT, -ramp_angle)
+	var north_entry_y := -2.5 + (north_ramp * Vector3(0.0, 0.0, -19.0)).y
+	var north_bore_y := -2.5 + (north_ramp * Vector3(0.0, 0.0, 19.0)).y
+	var south_bore_y := -2.5 + (south_ramp * Vector3(0.0, 0.0, -19.0)).y
+	var south_exit_y := -2.5 + (south_ramp * Vector3(0.0, 0.0, 19.0)).y
+	var ramp_join_tolerance := 0.12
+	var north_join_valid := absf(north_bore_y - (-4.75)) <= ramp_join_tolerance
+	var south_join_valid := absf(south_bore_y - (-4.75)) <= ramp_join_tolerance
+	var entrances_valid := north_entry_y > -0.5 and south_exit_y > -0.5
+	var valid := tunnel_width >= 9.0 and tunnel_clear_height >= 3.3 and grade > 0.0 and grade <= 0.14 and north_join_valid and south_join_valid and entrances_valid
 	if not valid:
 		push_error("Tunnel geometry test failed: clear width, height or ramp direction is invalid")
 	else:
@@ -1061,14 +1082,14 @@ func _build_underpass_tunnel() -> void:
 
 	# Main tunnel floor and both sloped driving approaches use matching collision shapes.
 	_make_box(Vector3(road_x, floor_y, 0.0), Vector3(tunnel_width, 0.35, tunnel_length), Color(0.1, 0.11, 0.12), true, asphalt_material)
-	_make_oriented_box(Vector3(road_x, -2.5, -41.0), Vector3(tunnel_width, 0.35, ramp_length), Color(0.1, 0.11, 0.12), Basis(Vector3.RIGHT, -ramp_angle), true, asphalt_material)
-	_make_oriented_box(Vector3(road_x, -2.5, 41.0), Vector3(tunnel_width, 0.35, ramp_length), Color(0.1, 0.11, 0.12), Basis(Vector3.RIGHT, ramp_angle), true, asphalt_material)
+	_make_oriented_box(Vector3(road_x, -2.5, -41.0), Vector3(tunnel_width, 0.35, ramp_length), Color(0.1, 0.11, 0.12), Basis(Vector3.RIGHT, ramp_angle), true, asphalt_material)
+	_make_oriented_box(Vector3(road_x, -2.5, 41.0), Vector3(tunnel_width, 0.35, ramp_length), Color(0.1, 0.11, 0.12), Basis(Vector3.RIGHT, -ramp_angle), true, asphalt_material)
 
 	# Continuous retaining walls guide vehicles into and through the tunnel.
 	for side in [-1.0, 1.0]:
 		_make_box(Vector3(road_x + side * 5.7, -2.9, 0.0), Vector3(0.4, 3.7, tunnel_length), Color(0.32, 0.34, 0.35), true, concrete)
-		_make_oriented_box(Vector3(road_x + side * 5.7, -1.8, -41.0), Vector3(0.4, 1.4, ramp_length), Color(0.32, 0.34, 0.35), Basis(Vector3.RIGHT, -ramp_angle), true, concrete)
-		_make_oriented_box(Vector3(road_x + side * 5.7, -1.8, 41.0), Vector3(0.4, 1.4, ramp_length), Color(0.32, 0.34, 0.35), Basis(Vector3.RIGHT, ramp_angle), true, concrete)
+		_make_oriented_box(Vector3(road_x + side * 5.7, -2.5, -41.0), Vector3(0.4, 1.4, ramp_length), Color(0.32, 0.34, 0.35), Basis(Vector3.RIGHT, ramp_angle), true, concrete)
+		_make_oriented_box(Vector3(road_x + side * 5.7, -2.5, 41.0), Vector3(0.4, 1.4, ramp_length), Color(0.32, 0.34, 0.35), Basis(Vector3.RIGHT, -ramp_angle), true, concrete)
 
 	# The ceiling sits below the surface street; it is visual-only so surface traffic remains unobstructed.
 	_make_box(Vector3(road_x, -1.0, 0.0), Vector3(tunnel_width, 0.42, tunnel_length), Color(0.22, 0.24, 0.25), false, ceiling_material)
@@ -1080,7 +1101,7 @@ func _build_underpass_tunnel() -> void:
 		lamp.light_energy = 0.7
 		lamp.omni_range = 8.0
 		add_child(lamp)
-	print("Underpass tunnel: 11m two-way bore, 3.35m headroom below the city base, collidable 38m ramps and retaining walls, recessed ceiling and four lights")
+	print("Underpass tunnel: 11m bore with open foundation corridor, continuous 38m collidable ramps, joined floor transitions, retaining walls, recessed ceiling and four lights")
 
 
 func _build_urban_lots() -> void:
