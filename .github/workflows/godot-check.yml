@@ -360,6 +360,14 @@ jobs:
             echo "The four traffic signal heads were not created."
             exit 1
           fi
+          if ! grep -F "Pedestrian crossing test passed: new crossings start once per phase only while east-west traffic is stopped" runtime-check.log; then
+            echo "Signal-controlled pedestrian crossing validation failed."
+            exit 1
+          fi
+          if ! grep -F "Central zebra crossing: 4 pedestrians wait for a safe signal, cross the road and clear it before waiting again" runtime-check.log; then
+            echo "Central pedestrian crossing agents were not created."
+            exit 1
+          fi
           if ! grep -F "Pedestrian crossing signals: 4 synchronized stop/walk heads" runtime-check.log; then
             echo "The synchronized pedestrian crossing signals were not created."
             exit 1
