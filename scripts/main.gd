@@ -76,6 +76,14 @@ var pedestrian_right_arms: Array[Node3D] = []
 var pedestrian_speeds: Array[float] = []
 var pedestrian_phases: Array[float] = []
 var pedestrian_directions: Array[float] = []
+var crossing_pedestrian_roots: Array[Node3D] = []
+var crossing_pedestrian_left_legs: Array[Node3D] = []
+var crossing_pedestrian_right_legs: Array[Node3D] = []
+var crossing_pedestrian_left_arms: Array[Node3D] = []
+var crossing_pedestrian_right_arms: Array[Node3D] = []
+var crossing_pedestrian_directions: Array[float] = []
+var crossing_pedestrian_active: Array[bool] = []
+var crossing_pedestrian_speeds: Array[float] = []
 
 func _exit_tree() -> void:
 	# City GLBs are loaded without the global resource cache; release our scene refs on exit.
@@ -113,6 +121,8 @@ func _ready() -> void:
 	print("Dynamic day-night cycle: animated sky, ambient light, fog and sun over 12 minutes")
 	_build_traffic_signals()
 	_build_pedestrians()
+	_validate_pedestrian_crossing_logic()
+	_build_pedestrian_crossings()
 	_build_traffic()
 	_build_car()
 	if has_saved_game:
@@ -134,6 +144,7 @@ func _process(delta: float) -> void:
 	_update_weather(delta)
 	_update_traffic_signals(delta)
 	_update_pedestrians(delta)
+	_update_pedestrian_crossings(delta)
 	_update_traffic(delta)
 	_update_missions()
 	save_elapsed += delta
@@ -1420,6 +1431,100 @@ func _update_pedestrians(delta: float) -> void:
 		pedestrian_right_arms[i].rotation.x = swing * 0.72
 
 
+func _can_pedestrian_start_crossing(ns_green: bool, ew_green: bool) -> bool:
+	# The central zebra crossing runs north-south across the east-west carriageway.
+	return ns_green and not ew_green
+
+func _validate_pedestrian_crossing_logic() -> void:
+	var safe_phase := _can_pedestrian_start_crossing(true, false)
+	var conflicting_phase := _can_pedestrian_start_crossing(false, true)
+	var amber_transition := _can_pedestrian_start_crossing(false, false)
+	var all_red := _can_pedestrian_start_crossing(false, false)
+	if not safe_phase or conflicting_phase or amber_transition or all_red:
+		push_error("Pedestrian crossing test failed: new crossings must start only while east-west traffic is stopped")
+	else:
+		print("Pedestrian crossing test passed: new crossings start only while east-west traffic is stopped")
+
+func _build_pedestrian_crossings() -> void:
+	var clothing_colors: Array[Color] = [
+		Color(0.12, 0.28, 0.52), Color(0.55, 0.16, 0.12),
+		Color(0.18, 0.38, 0.24), Color(0.48, 0.39, 0.18)
+	]
+	var crossing_x_positions: Array[float] = [-4.2, -1.4, 1.4, 4.2]
+	for i in range(crossing_x_positions.size()):
+		var direction := 1.0 if i % 2 == 0 else -1.0
+		var pedestrian := Node3D.new()
+		pedestrian.name = "Central_Crosswalk_Pedestrian_%02d" % i
+		pedestrian.position = Vector3(crossing_x_positions[i], 0.12, -9.5 if direction > 0.0 else 9.5)
+		pedestrian.rotation.y = 0.0 if direction > 0.0 else PI
+		add_child(pedestrian)
+		var clothing := StandardMaterial3D.new()
+		clothing.albedo_color = clothing_colors[i]
+		clothing.roughness = 0.86
+		var skin := StandardMaterial3D.new()
+		skin.albedo_color = Color(0.68, 0.48, 0.34)
+		skin.roughness = 0.9
+		var dark := StandardMaterial3D.new()
+		dark.albedo_color = Color(0.055, 0.06, 0.07)
+		dark.roughness = 0.92
+		var torso := MeshInstance3D.new()
+		var torso_mesh := CapsuleMesh.new()
+		torso_mesh.radius = 0.2
+		torso_mesh.height = 0.82
+		torso.mesh = torso_mesh
+		torso.position = Vector3(0.0, 1.18, 0.0)
+		torso.material_override = clothing
+		pedestrian.add_child(torso)
+		var head := MeshInstance3D.new()
+		var head_mesh := SphereMesh.new()
+		head_mesh.radius = 0.145
+		head_mesh.height = 0.29
+		head.mesh = head_mesh
+		head.position = Vector3(0.0, 1.78, 0.0)
+		head.material_override = skin
+		pedestrian.add_child(head)
+		var hair := MeshInstance3D.new()
+		var hair_mesh := SphereMesh.new()
+		hair_mesh.radius = 0.15
+		hair_mesh.height = 0.17
+		hair.mesh = hair_mesh
+		hair.position = Vector3(0.0, 1.88, 0.015)
+		hair.material_override = dark
+		pedestrian.add_child(hair)
+		crossing_pedestrian_left_legs.append(_make_pedestrian_limb(pedestrian, Vector3(-0.105, 0.82, 0.0), 0.62, 0.085, dark))
+		crossing_pedestrian_right_legs.append(_make_pedestrian_limb(pedestrian, Vector3(0.105, 0.82, 0.0), 0.62, 0.085, dark))
+		crossing_pedestrian_left_arms.append(_make_pedestrian_limb(pedestrian, Vector3(-0.255, 1.43, 0.0), 0.58, 0.065, clothing))
+		crossing_pedestrian_right_arms.append(_make_pedestrian_limb(pedestrian, Vector3(0.255, 1.43, 0.0), 0.58, 0.065, clothing))
+		crossing_pedestrian_roots.append(pedestrian)
+		crossing_pedestrian_directions.append(direction)
+		crossing_pedestrian_active.append(false)
+		crossing_pedestrian_speeds.append(1.05 + float(i % 2) * 0.12)
+	print("Central zebra crossing: ", crossing_pedestrian_roots.size(), " pedestrians wait for a safe signal, cross the road and clear it before waiting again")
+
+func _update_pedestrian_crossings(delta: float) -> void:
+	var walk_allowed := _can_pedestrian_start_crossing(traffic_ns_green, traffic_ew_green)
+	for i in range(crossing_pedestrian_roots.size()):
+		var pedestrian := crossing_pedestrian_roots[i]
+		if not crossing_pedestrian_active[i] and walk_allowed:
+			crossing_pedestrian_active[i] = true
+		var stride_swing := 0.0
+		if crossing_pedestrian_active[i]:
+			var direction := crossing_pedestrian_directions[i]
+			pedestrian.position.z += direction * crossing_pedestrian_speeds[i] * delta
+			stride_swing = sin(pedestrian.position.z * 2.8) * 0.34
+			var reached_far_curb := direction > 0.0 and pedestrian.position.z >= 9.5
+			reached_far_curb = reached_far_curb or (direction < 0.0 and pedestrian.position.z <= -9.5)
+			if reached_far_curb:
+				pedestrian.position.z = 9.5 if direction > 0.0 else -9.5
+				crossing_pedestrian_active[i] = false
+				crossing_pedestrian_directions[i] = -direction
+				pedestrian.rotation.y = 0.0 if -direction > 0.0 else PI
+		pedestrian.position.y = 0.12 + absf(stride_swing) * 0.07
+		crossing_pedestrian_left_legs[i].rotation.x = stride_swing
+		crossing_pedestrian_right_legs[i].rotation.x = -stride_swing
+		crossing_pedestrian_left_arms[i].rotation.x = -stride_swing * 0.72
+		crossing_pedestrian_right_arms[i].rotation.x = stride_swing * 0.72
+
 func _configure_visibility_range(root: Node, end_distance: float, fade_margin: float) -> int:
 	var configured_count := 0
 	for child in root.get_children():
@@ -1550,9 +1655,10 @@ func _update_traffic_signals(delta: float) -> void:
 	_set_traffic_lamp_state(ns_red_lamps, ns_amber_lamps, ns_green_lamps, ns_state)
 	_set_traffic_lamp_state(ew_red_lamps, ew_amber_lamps, ew_green_lamps, ew_state)
 	for i in range(pedestrian_stop_lamps.size()):
-		var road_state: int = ns_state if i < 2 else ew_state
-		pedestrian_stop_lamps[i].visible = road_state != 0
-		pedestrian_walk_lamps[i].visible = road_state == 0
+		# Pedestrians cross perpendicular to the vehicle approach controlled by this head.
+		var crossing_road_state: int = ew_state if i < 2 else ns_state
+		pedestrian_stop_lamps[i].visible = crossing_road_state != 0
+		pedestrian_walk_lamps[i].visible = crossing_road_state == 0
 
 func _set_traffic_lamp_state(red_lamps: Array[MeshInstance3D], amber_lamps: Array[MeshInstance3D], green_lamps: Array[MeshInstance3D], state: int) -> void:
 	for lamp in red_lamps:
