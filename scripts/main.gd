@@ -1093,6 +1093,36 @@ func _build_underpass_tunnel() -> void:
 
 	# The ceiling sits below the surface street; it is visual-only so surface traffic remains unobstructed.
 	_make_box(Vector3(road_x, -1.0, 0.0), Vector3(tunnel_width, 0.42, tunnel_length), Color(0.22, 0.24, 0.25), false, ceiling_material)
+
+	# Reflective lane guidance is aligned to the same ramp bases as the driving surface.
+	var edge_material := StandardMaterial3D.new()
+	edge_material.albedo_color = Color(0.92, 0.86, 0.62)
+	edge_material.roughness = 0.62
+	edge_material.emission_enabled = true
+	edge_material.emission = Color(0.18, 0.14, 0.06)
+	edge_material.emission_energy_multiplier = 0.35
+	for side in [-1.0, 1.0]:
+		_make_oriented_box(Vector3(road_x + side * 4.85, -2.3125, -41.0), Vector3(0.12, 0.025, ramp_length - 1.0), Color.WHITE, Basis(Vector3.RIGHT, ramp_angle), false, edge_material)
+		_make_oriented_box(Vector3(road_x + side * 4.85, -2.3125, 41.0), Vector3(0.12, 0.025, ramp_length - 1.0), Color.WHITE, Basis(Vector3.RIGHT, -ramp_angle), false, edge_material)
+		_make_box(Vector3(road_x + side * 4.85, -4.5625, 0.0), Vector3(0.12, 0.025, tunnel_length - 1.0), Color.WHITE, false, edge_material)
+	for dash_z in [-15.0, -5.0, 5.0, 15.0]:
+		_make_box(Vector3(road_x, -4.5625, dash_z), Vector3(0.14, 0.025, 2.4), Color.WHITE, false, edge_material)
+	for dash_z in [-52.0, -41.0, -30.0]:
+		_make_oriented_box(Vector3(road_x, -2.3125, dash_z), Vector3(0.14, 0.025, 2.6), Color.WHITE, Basis(Vector3.RIGHT, ramp_angle), false, edge_material)
+	for dash_z in [30.0, 41.0, 52.0]:
+		_make_oriented_box(Vector3(road_x, -2.3125, dash_z), Vector3(0.14, 0.025, 2.6), Color.WHITE, Basis(Vector3.RIGHT, -ramp_angle), false, edge_material)
+
+	# High-visibility portal markers make both openings readable from the approach.
+	var portal_material := StandardMaterial3D.new()
+	portal_material.albedo_color = Color(0.92, 0.72, 0.18)
+	portal_material.roughness = 0.5
+	portal_material.emission_enabled = true
+	portal_material.emission = Color(0.28, 0.13, 0.015)
+	portal_material.emission_energy_multiplier = 0.45
+	for entrance_z in [-59.0, 59.0]:
+		for side in [-1.0, 1.0]:
+			_make_box(Vector3(road_x + side * 5.35, 0.5, entrance_z), Vector3(0.18, 1.15, 0.22), Color(0.92, 0.72, 0.18), false, portal_material)
+
 	for lamp_z in [-15.0, -5.0, 5.0, 15.0]:
 		_make_box(Vector3(road_x, -1.25, lamp_z), Vector3(2.4, 0.06, 0.42), Color(0.88, 0.83, 0.68), false, light_material)
 		var lamp := OmniLight3D.new()
@@ -1101,7 +1131,7 @@ func _build_underpass_tunnel() -> void:
 		lamp.light_energy = 0.7
 		lamp.omni_range = 8.0
 		add_child(lamp)
-	print("Underpass tunnel: 11m bore with open foundation corridor, continuous 38m collidable ramps, joined floor transitions, retaining walls, recessed ceiling and four lights")
+	print("Underpass tunnel: open foundation and surface-road portals, joined 38m collidable ramps, reflective lane guidance, hazard portal markers, retaining walls and four ceiling lights")
 
 
 func _build_urban_lots() -> void:
