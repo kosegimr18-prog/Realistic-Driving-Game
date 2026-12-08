@@ -1720,11 +1720,18 @@ func _build_traffic() -> void:
 		Color(0.12, 0.32, 0.62), Color(0.68, 0.68, 0.7),
 		Color(0.42, 0.18, 0.48), Color(0.78, 0.34, 0.1)
 	]
-	# Six vehicles use the north-south avenue; four more feed the cross street.
+	# Ten vehicles feed the two central avenues; eight more populate the side streets.
 	var traffic_collision_body_count := 0
-	for i in range(10):
-		var is_east_west: bool = i >= 6
-		var lane_index: int = int((i - 6) / 2) if is_east_west else int(i / 2)
+	var side_road_centers: Array[float] = [-160.0, -80.0, 80.0, 160.0]
+	for i in range(18):
+		var is_east_west: bool = (i >= 6 and i < 10) or i >= 14
+		var is_side_road: bool = i >= 10
+		var lane_index: int = int((i - 6) / 2) if i >= 6 and i < 10 else int(i / 2) if i < 6 else 0
+		var road_center: float = 0.0
+		if i >= 10 and i < 14:
+			road_center = side_road_centers[i - 10]
+		elif i >= 14:
+			road_center = side_road_centers[i - 14]
 		var oncoming: bool = i % 2 == 0
 		var vehicle := Node3D.new()
 		vehicle.name = "TrafficVehicle_%02d" % i
@@ -1749,7 +1756,7 @@ func _build_traffic() -> void:
 			body.mesh = body_mesh
 			body.position.y = 0.72
 			var paint := StandardMaterial3D.new()
-			paint.albedo_color = paint_colors[i]
+			paint.albedo_color = paint_colors[i % paint_colors.size()]
 			paint.metallic = 0.28
 			paint.roughness = 0.38
 			body.material_override = paint
@@ -1827,10 +1834,10 @@ func _build_traffic() -> void:
 		var right_lane_offset := _traffic_right_lane_offset(initial_direction)
 		if is_east_west:
 			var start_x: float = -55.0 - float(lane_index) * 48.0 if oncoming else 55.0 + float(lane_index) * 48.0
-			vehicle.position = Vector3(start_x, 0.0, right_lane_offset.z)
+			vehicle.position = Vector3(start_x, 0.0, road_center + right_lane_offset.z)
 		else:
 			var start_z: float = -55.0 - float(lane_index) * 48.0 if oncoming else 55.0 + float(lane_index) * 48.0
-			vehicle.position = Vector3(right_lane_offset.x, 0.0, start_z)
+			vehicle.position = Vector3(road_center + right_lane_offset.x, 0.0, start_z)
 		vehicle.rotation.y = atan2(-initial_direction.x, -initial_direction.z)
 		add_child(vehicle)
 		traffic_cars.append(vehicle)
@@ -1846,6 +1853,7 @@ func _build_traffic() -> void:
 		traffic_route_steps.append(0)
 		traffic_turn_types[i] = _traffic_route_turn_for(i, 0)
 	print("Loaded detailed CC0 traffic vehicles: ", traffic_model_count, " / ", traffic_cars.size())
+	print("Traffic distribution: 10 central-avenue vehicles and 8 side-street vehicles across four additional roads")
 	print("Traffic variety: ", traffic_model_type_count, " distinct CC0 vehicle models across ", traffic_cars.size(), " active traffic cars")
 	print("Configured traffic routes: north-south and east-west with deterministic left, right and straight movements")
 	print("Traffic collision bodies: ", traffic_collision_body_count, " moving solid vehicle colliders on the player collision layer")
@@ -2008,19 +2016,28 @@ func _get_traffic_following_speed(vehicle_index: int, base_speed: float) -> floa
 		return _calculate_traffic_safe_follow_speed(base_speed, nearest_gap)
 	return base_speed
 
-func _get_next_traffic_junction(vehicle_position: Vector3, moves_x: bool, direction_speed: float) -> Vector3:
-	var junction_coordinates: Array = [-160.0, -80.0, 0.0, 80.0, 160.0] if not moves_x else [-160.0, -80.0, 0.0, 160.0]
-	var current_coordinate := vehicle_position.x if moves_x else vehicle_position.z
+func _traffic_junction_is_grade_separated(junction_x: float, junction_z: float) -> bool:
+	var tunnel_crossing := absf(junction_x - 80.0) < 0.1 and absf(junction_z) < 0.1
+	var overpass_crossing := absf(junction_x - 160.0) < 0.1 and absf(junction_z - 160.0) < 0.1
+	return tunnel_crossing or overpass_crossing
+
+func _get_next_traffic_junction(vehicle_position: Vector3, moves_x: bool, direction_speed: float, road_center: float) -> Vector3:
+	var junction_coordinates: Array[float] = [-160.0, -80.0, 0.0, 80.0, 160.0]
+	var current_coordinate: float = vehicle_position.x if moves_x else vehicle_position.z
 	var direction := signf(direction_speed)
 	var nearest_distance := INF
 	var nearest_coordinate := direction * 240.0
 	for junction_coordinate in junction_coordinates:
-		var distance_ahead: float = float(junction_coordinate) - current_coordinate
+		var junction_x := junction_coordinate if moves_x else road_center
+		var junction_z := road_center if moves_x else junction_coordinate
+		if _traffic_junction_is_grade_separated(junction_x, junction_z):
+			continue
+		var distance_ahead: float = junction_coordinate - current_coordinate
 		distance_ahead *= direction
 		if distance_ahead >= 8.5 and distance_ahead < nearest_distance:
 			nearest_distance = distance_ahead
 			nearest_coordinate = junction_coordinate
-	return Vector3(nearest_coordinate, 0.0, 0.0) if moves_x else Vector3(0.0, 0.0, nearest_coordinate)
+	return Vector3(nearest_coordinate, 0.0, road_center) if moves_x else Vector3(road_center, 0.0, nearest_coordinate)
 
 func _traffic_route_turn_for(vehicle_index: int, route_step: int) -> int:
 	var pattern := posmod(vehicle_index + route_step * 2, 5)
@@ -2084,7 +2101,8 @@ func _update_traffic(delta: float) -> void:
 		var moves_x: bool = traffic_moves_x[i]
 		var current_coordinate: float = vehicle.position.x if moves_x else vehicle.position.z
 		var player_coordinate: float = car.global_position.x if moves_x else car.global_position.z
-		var junction_center := _get_next_traffic_junction(vehicle.position, moves_x, base_speed)
+		var road_center := roundf((vehicle.position.z if moves_x else vehicle.position.x) / 80.0) * 80.0
+		var junction_center := _get_next_traffic_junction(vehicle.position, moves_x, base_speed, road_center)
 		var junction_coordinate := junction_center.x if moves_x else junction_center.z
 		var stop_line: float = junction_coordinate - 8.0 if base_speed > 0.0 else junction_coordinate + 8.0
 		var is_signalized_junction := absf(junction_center.x) < 0.1 and absf(junction_center.z) < 0.1
@@ -2261,15 +2279,22 @@ func _advance_traffic_turn(vehicle_index: int, delta: float) -> void:
 		vehicle.rotation.y = atan2(-outgoing.x, -outgoing.z)
 
 func _validate_traffic_junction_routing() -> void:
-	var eastbound := _get_next_traffic_junction(Vector3(12.0, 0.0, 3.0), true, 10.0)
-	var westbound := _get_next_traffic_junction(Vector3(-12.0, 0.0, -3.0), true, -10.0)
-	var northbound := _get_next_traffic_junction(Vector3(3.0, 0.0, 12.0), false, 10.0)
-	var southbound := _get_next_traffic_junction(Vector3(-3.0, 0.0, -12.0), false, -10.0)
+	var eastbound := _get_next_traffic_junction(Vector3(12.0, 0.0, 3.0), true, 10.0, 0.0)
+	var westbound := _get_next_traffic_junction(Vector3(-12.0, 0.0, -3.0), true, -10.0, 0.0)
+	var northbound := _get_next_traffic_junction(Vector3(3.0, 0.0, 12.0), false, 10.0, 0.0)
+	var southbound := _get_next_traffic_junction(Vector3(-3.0, 0.0, -12.0), false, -10.0, 0.0)
+	var side_eastbound := _get_next_traffic_junction(Vector3(12.0, 0.0, 83.0), true, 10.0, 80.0)
+	var side_northbound := _get_next_traffic_junction(Vector3(83.0, 0.0, -12.0), false, 10.0, 80.0)
+	var tunnel_skip := _get_next_traffic_junction(Vector3(83.0, 0.0, -12.0), false, 10.0, 80.0)
+	var bridge_skip_ew := _get_next_traffic_junction(Vector3(120.0, 0.0, 163.0), true, 10.0, 160.0)
+	var bridge_skip_ns := _get_next_traffic_junction(Vector3(163.0, 0.0, 120.0), false, 10.0, 160.0)
 	var valid := absf(eastbound.x - 160.0) < 0.01 and absf(westbound.x + 80.0) < 0.01 and absf(northbound.z - 80.0) < 0.01 and absf(southbound.z + 80.0) < 0.01
+	valid = valid and absf(side_eastbound.x - 80.0) < 0.01 and absf(side_northbound.z - 80.0) < 0.01
+	valid = valid and absf(tunnel_skip.z - 80.0) < 0.01 and absf(bridge_skip_ew.x - 240.0) < 0.01 and absf(bridge_skip_ns.z - 240.0) < 0.01
 	if not valid:
-		push_error("Traffic junction routing test failed: route planner selected an incorrect next intersection for one or more approach directions")
+		push_error("Traffic junction routing test failed: grid routes or grade-separated tunnel/overpass exclusions selected an incorrect next intersection")
 	else:
-		print("Traffic junction routing test passed: traffic selects upcoming grid intersections in all four travel directions and avoids the grade-separated eastern underpass crossing")
+		print("Traffic junction routing test passed: central and side-street routes select valid intersections in all four directions while skipping the tunnel and overpass crossings")
 
 func _validate_traffic_lane_assignments() -> void:
 	var eastbound := _traffic_right_lane_offset(Vector3.RIGHT)
