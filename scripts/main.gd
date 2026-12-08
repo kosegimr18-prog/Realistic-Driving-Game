@@ -265,6 +265,9 @@ func _build_environment() -> void:
 	_make_box(Vector3(173.25, -0.35, 0.0), Vector3(173.5, 0.5, 520.0), Color(0.22, 0.235, 0.24), true)
 	_make_box(Vector3(80.0, -0.35, -160.0), Vector3(13.0, 0.5, 200.0), Color(0.22, 0.235, 0.24), true)
 	_make_box(Vector3(80.0, -0.35, 160.0), Vector3(13.0, 0.5, 200.0), Color(0.22, 0.235, 0.24), true)
+	# Restore a collision deck for east/west traffic crossing above the recessed bore.
+	_make_box(Vector3(80.0, -0.02, 0.0), Vector3(13.0, 0.2, 10.5), Color(0.105, 0.112, 0.125), true, asphalt_material)
+	print("Underpass foundation: segmented 13m descent corridor with a collidable east-west crossing deck")
 	print("Underpass foundation: collision base is segmented around a 13m-wide, 120m-long descent corridor")
 	_make_box(Vector3(0, -0.02, 0), Vector3(12, 0.12, 500), Color(0.12, 0.13, 0.15), false, asphalt_material)
 	for side in [-1, 1]:
