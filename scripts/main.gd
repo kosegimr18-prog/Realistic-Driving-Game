@@ -3,7 +3,7 @@ extends Node3D
 const CAR_SCRIPT = preload("res://scripts/car_controller.gd")
 var car: CharacterBody3D
 var camera: Camera3D
-var camera_offset := Vector3(0, 5.2, 10.5)
+var camera_offset := Vector3(0, 4.55, 8.6)
 var camera_mode := 0
 var camera_button: Button
 var speed_label: Label
@@ -2470,7 +2470,7 @@ func _add_mesh_multimesh(node_name: String, mesh: Mesh, material: Material, tran
 func _create_asphalt_material() -> StandardMaterial3D:
 	var noise := FastNoiseLite.new()
 	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-	noise.frequency = 0.045
+	noise.frequency = 0.11
 	noise.fractal_octaves = 3
 	var noise_texture := NoiseTexture2D.new()
 	noise_texture.width = 512
@@ -2478,7 +2478,7 @@ func _create_asphalt_material() -> StandardMaterial3D:
 	noise_texture.seamless = true
 	noise_texture.noise = noise
 	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.82, 0.82, 0.82)
+	material.albedo_color = Color(0.64, 0.65, 0.66)
 	material.albedo_texture = noise_texture
 	material.roughness = 0.94
 	material.metallic = 0.015
@@ -2491,12 +2491,12 @@ func _create_asphalt_material() -> StandardMaterial3D:
 	if ResourceLoader.exists(normal_path):
 		material.normal_enabled = true
 		material.normal_texture = load(normal_path) as Texture2D
-		material.normal_scale = 0.42
+		material.normal_scale = 0.24
 	if ResourceLoader.exists(roughness_path):
 		material.roughness_texture = load(roughness_path) as Texture2D
 	material.uv1_triplanar = true
 	material.uv1_world_triplanar = true
-	material.uv1_scale = Vector3(0.333, 0.333, 0.333)
+	material.uv1_scale = Vector3(0.72, 0.72, 0.72)
 	return material
 
 func _make_box(pos: Vector3, size: Vector3, color: Color, solid: bool, override_material: Material = null) -> void:
