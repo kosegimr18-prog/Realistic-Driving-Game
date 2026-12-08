@@ -348,6 +348,10 @@ jobs:
             echo "Same-lane traffic queue-following validation failed."
             exit 1
           fi
+          if ! grep -F "Amber signal decision test passed: vehicles stop when safe and proceed through late amber without abrupt braking" runtime-check.log; then
+            echo "Traffic amber signal decision validation failed."
+            exit 1
+          fi
           if ! grep -F "Traffic brake lamp test passed: rear lamps activate on deceleration and remain dim while cruising or accelerating" runtime-check.log; then
             echo "Traffic brake lamp response validation failed."
             exit 1
