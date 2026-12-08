@@ -1725,7 +1725,6 @@ func _build_traffic() -> void:
 	var side_road_centers: Array[float] = [-160.0, -80.0, 80.0, 160.0]
 	for i in range(18):
 		var is_east_west: bool = (i >= 6 and i < 10) or i >= 14
-		var is_side_road: bool = i >= 10
 		var lane_index: int = int((i - 6) / 2) if i >= 6 and i < 10 else int(i / 2) if i < 6 else 0
 		var road_center: float = 0.0
 		if i >= 10 and i < 14:
