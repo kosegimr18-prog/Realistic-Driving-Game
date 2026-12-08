@@ -84,6 +84,7 @@ var crossing_pedestrian_right_arms: Array[Node3D] = []
 var crossing_pedestrian_directions: Array[float] = []
 var crossing_pedestrian_active: Array[bool] = []
 var crossing_pedestrian_speeds: Array[float] = []
+var pedestrian_crossing_phase_served := false
 
 func _exit_tree() -> void:
 	# City GLBs are loaded without the global resource cache; release our scene refs on exit.
@@ -1435,15 +1436,20 @@ func _can_pedestrian_start_crossing(ns_green: bool, ew_green: bool) -> bool:
 	# The central zebra crossing runs north-south across the east-west carriageway.
 	return ns_green and not ew_green
 
+func _should_start_pedestrian_crossing(walk_allowed: bool, phase_served: bool) -> bool:
+	return walk_allowed and not phase_served
+
 func _validate_pedestrian_crossing_logic() -> void:
 	var safe_phase := _can_pedestrian_start_crossing(true, false)
 	var conflicting_phase := _can_pedestrian_start_crossing(false, true)
 	var amber_transition := _can_pedestrian_start_crossing(false, false)
 	var all_red := _can_pedestrian_start_crossing(false, false)
-	if not safe_phase or conflicting_phase or amber_transition or all_red:
-		push_error("Pedestrian crossing test failed: new crossings must start only while east-west traffic is stopped")
+	var first_start := _should_start_pedestrian_crossing(true, false)
+	var duplicate_start := _should_start_pedestrian_crossing(true, true)
+	if not safe_phase or conflicting_phase or amber_transition or all_red or not first_start or duplicate_start:
+		push_error("Pedestrian crossing test failed: crossings must start once per safe phase and only while east-west traffic is stopped")
 	else:
-		print("Pedestrian crossing test passed: new crossings start only while east-west traffic is stopped")
+		print("Pedestrian crossing test passed: new crossings start once per phase only while east-west traffic is stopped")
 
 func _build_pedestrian_crossings() -> void:
 	var clothing_colors: Array[Color] = [
@@ -1503,9 +1509,14 @@ func _build_pedestrian_crossings() -> void:
 
 func _update_pedestrian_crossings(delta: float) -> void:
 	var walk_allowed := _can_pedestrian_start_crossing(traffic_ns_green, traffic_ew_green)
+	if not walk_allowed:
+		pedestrian_crossing_phase_served = false
+	var start_new_crossing := _should_start_pedestrian_crossing(walk_allowed, pedestrian_crossing_phase_served)
+	if start_new_crossing:
+		pedestrian_crossing_phase_served = true
 	for i in range(crossing_pedestrian_roots.size()):
 		var pedestrian := crossing_pedestrian_roots[i]
-		if not crossing_pedestrian_active[i] and walk_allowed:
+		if start_new_crossing:
 			crossing_pedestrian_active[i] = true
 		var stride_swing := 0.0
 		if crossing_pedestrian_active[i]:
