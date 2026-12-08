@@ -90,6 +90,7 @@ func _ready() -> void:
 	_apply_weather_mode()
 	_validate_weather_grip_blending()
 	_validate_headlight_activation()
+	_validate_underpass_headlight_activation()
 	_validate_speed_camera_fov()
 	_validate_chase_look_ahead()
 	_validate_camera_rotation_smoothing()
@@ -583,7 +584,24 @@ func _update_day_night_cycle(delta: float) -> void:
 	if weather_mode != 0:
 		environment_resource.fog_density = weather_fog_base
 	if is_instance_valid(car):
-		car.call("set_headlights_enabled", _should_enable_headlights(daylight, weather_mode))
+		var underpass_lighting_required := _is_vehicle_in_underpass(car.global_position)
+		car.call("set_headlights_enabled", _should_enable_headlights(daylight, weather_mode) or underpass_lighting_required)
+
+func _is_vehicle_in_underpass(vehicle_position: Vector3) -> bool:
+	return absf(vehicle_position.x - 80.0) <= 5.8 and absf(vehicle_position.z) <= 60.0 and vehicle_position.y < -0.65
+
+
+func _validate_underpass_headlight_activation() -> void:
+	var inside_bore := _is_vehicle_in_underpass(Vector3(80.0, -4.8, 0.0))
+	var descending_ramp := _is_vehicle_in_underpass(Vector3(80.0, -1.2, -52.0))
+	var surface_crossing := _is_vehicle_in_underpass(Vector3(80.0, -0.21, 0.0))
+	var adjacent_road := _is_vehicle_in_underpass(Vector3(87.0, -2.0, 0.0))
+	var outside_portal := _is_vehicle_in_underpass(Vector3(80.0, -2.0, 65.0))
+	if not inside_bore or not descending_ramp or surface_crossing or adjacent_road or outside_portal:
+		push_error("Underpass headlight test failed: lights must activate only below grade inside the tunnel and approaches")
+	else:
+		print("Underpass headlight test passed: headlights activate on the descending ramp and bore, not on the surface crossing")
+
 
 func _should_enable_headlights(daylight: float, selected_weather: int) -> bool:
 	return daylight < 0.38 or selected_weather == 2 or selected_weather == 3 or selected_weather == 4
