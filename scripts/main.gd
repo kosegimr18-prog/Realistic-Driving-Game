@@ -1334,7 +1334,9 @@ func _disable_city_collisions(root: Node) -> void:
 	for child in root.get_children():
 		if child is CollisionObject3D:
 			var collision_object := child as CollisionObject3D
-			collision_object.collision_layer = 0
+			# Keep imported prop colliders out of driving physics, but expose them to
+			# the chase-camera ray on layer 2 so it cannot pass through buildings or parked cars.
+			collision_object.collision_layer = 2
 			collision_object.collision_mask = 0
 		_disable_city_collisions(child)
 
