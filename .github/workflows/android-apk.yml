@@ -244,7 +244,7 @@ jobs:
             cat runtime-check.log
             exit 1
           fi
-          if ! grep -F "Underpass foundation: collision base is segmented around a 13m-wide, 120m-long descent corridor" runtime-check.log; then
+          if ! grep -F "Underpass foundation: segmented 13m descent corridor with a collidable east-west crossing deck" runtime-check.log; then
             echo "Missing segmented foundation collision corridor for the tunnel"
             cat runtime-check.log
             exit 1
