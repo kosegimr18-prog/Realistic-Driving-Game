@@ -38,8 +38,11 @@ jobs:
         run: npx --yes hyperframes@latest render video-build --output renders/visual.mp4 --quality standard
       - name: Mix narration and export 30-minute MP4
         run: |
+          NARRATION_SECONDS=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 renders/narration.wav)
+          TEMPO=$(awk -v d="$NARRATION_SECONDS" 'BEGIN { t=d/1800; if (t<0.5) t=0.5; if (t>2.0) t=2.0; printf "%.4f", t }')
+          echo "Narration source duration: $NARRATION_SECONDS seconds; tempo factor: $TEMPO"
           ffmpeg -y -i renders/visual.mp4 -i renders/narration.wav \
-            -filter_complex "[1:a]atempo=0.75,apad,atrim=duration=1800,afade=t=out:st=1794:d=6[a]" \
+            -filter_complex "[1:a]atempo=$TEMPO,apad,atrim=duration=1800,afade=t=out:st=1794:d=6[a]" \
             -map 0:v:0 -map "[a]" -c:v copy -c:a aac -b:a 160k -t 1800 \
             -movflags +faststart renders/final-video.mp4
           test "$(ffprobe -v error -show_entries format=duration -of csv=p=0 renders/final-video.mp4 | cut -d. -f1)" -ge 1799
