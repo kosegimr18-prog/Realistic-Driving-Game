@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" data-width="1080" data-height="1920" data-fps="30">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HyperFrames Video Starter</title>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#101827;color:#fff;font-family:Inter,Arial,sans-serif}
+main{position:relative;width:1080px;height:1920px;overflow:hidden;background:radial-gradient(circle at 50% 40%,#243b63 0,#101827 62%)}
+.glow{position:absolute;width:850px;height:850px;border-radius:50%;left:115px;top:390px;background:radial-gradient(circle,#4f8cff55,transparent 68%);filter:blur(18px)}
+.grid{position:absolute;inset:0;background-image:linear-gradient(#ffffff0b 1px,transparent 1px),linear-gradient(90deg,#ffffff0b 1px,transparent 1px);background-size:72px 72px;mask-image:linear-gradient(transparent,#000 20%,#000 80%,transparent)}
+.kicker{position:absolute;top:520px;width:100%;text-align:center;font-size:30px;letter-spacing:12px;color:#9eb9ed;font-weight:700}
+.headline{position:absolute;top:680px;width:900px;left:90px;text-align:center;font-size:104px;line-height:1.12;font-weight:900;letter-spacing:-4px}
+.sub{position:absolute;top:1030px;width:820px;left:130px;text-align:center;font-size:38px;line-height:1.4;color:#c4d0e5}
+.line{position:absolute;top:1260px;left:300px;width:480px;height:8px;border-radius:20px;background:linear-gradient(90deg,#5be0d0,#628cff)}
+.footer{position:absolute;bottom:170px;width:100%;text-align:center;font-size:24px;letter-spacing:8px;color:#8297bb}
+</style>
+</head>
+<body>
+<main data-composition-id="starter" data-duration="8">
+  <div class="grid"></div><div class="glow" id="glow"></div>
+  <div class="kicker" id="kicker">MOTION GRAPHICS STUDIO</div>
+  <div class="headline" id="headline">YOUR IDEA<br>STARTS HERE</div>
+  <div class="sub" id="sub">A clean animated-video starter built with HyperFrames.</div>
+  <div class="line" id="line"></div>
+  <div class="footer" id="footer">HYPERFRAMES · MP4</div>
+</main>
+<script>
+const tl=gsap.timeline({defaults:{ease:"power3.out"}});
+tl.from("#glow",{scale:.55,opacity:0,duration:1.4})
+  .from("#kicker",{y:35,opacity:0,duration:.7},"-=.7")
+  .from("#headline",{y:95,opacity:0,scale:.94,duration:1},"-=.25")
+  .from("#sub",{y:45,opacity:0,duration:.8},"-=.35")
+  .from("#line",{scaleX:0,transformOrigin:"50% 50%",duration:.8},"-=.2")
+  .from("#footer",{opacity:0,duration:.6},"-=.1")
+  .to("#glow",{scale:1.12,duration:2,ease:"sine.inOut",yoyo:true,repeat:1},"-=1");
+</script>
+</body>
+</html>
