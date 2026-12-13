@@ -1,19 +1,16 @@
-name: Render HyperFrames Video
-
+name: Render 30 Minute Money Documentary
 on:
-  workflow_dispatch:
   push:
     paths:
       - "video/**"
       - ".github/workflows/render-video.yml"
-
+  workflow_dispatch:
 permissions:
   contents: read
-
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 360
     steps:
       - name: Check out project
         uses: actions/checkout@v4
@@ -21,25 +18,35 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install FFmpeg
+      - name: Install rendering and Arabic narration tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg
-      - name: Install HyperFrames and scaffold project
+          sudo apt-get install -y ffmpeg espeak-ng
+          espeak-ng --voices=ar
+      - name: Build HyperFrames project
         run: |
           npx --yes hyperframes@latest init video-build --non-interactive --skip-skills
           cp video/index.html video-build/index.html
-          if [ -d video/assets ]; then cp -R video/assets video-build/assets; fi
       - name: Check composition
         run: npx --yes hyperframes@latest lint video-build
-      - name: Render MP4
+      - name: Generate Arabic narration
         run: |
           mkdir -p renders
-          npx --yes hyperframes@latest render video-build --output renders/final-video.mp4 --quality standard
+          espeak-ng -v ar -s 82 -p 42 -a 175 -f video/narration.txt -w renders/narration.wav
+          ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 renders/narration.wav
+      - name: Render motion graphics
+        run: npx --yes hyperframes@latest render video-build --output renders/visual.mp4 --quality standard
+      - name: Mix narration and export 30-minute MP4
+        run: |
+          ffmpeg -y -i renders/visual.mp4 -i renders/narration.wav \
+            -filter_complex "[1:a]atempo=0.75,apad,atrim=duration=1800,afade=t=out:st=1794:d=6[a]" \
+            -map 0:v:0 -map "[a]" -c:v copy -c:a aac -b:a 160k -t 1800 \
+            -movflags +faststart renders/final-video.mp4
+          test "$(ffprobe -v error -show_entries format=duration -of csv=p=0 renders/final-video.mp4 | cut -d. -f1)" -ge 1799
       - name: Upload finished MP4
         uses: actions/upload-artifact@v4
         with:
-          name: final-video
+          name: money-documentary-30min
           path: renders/final-video.mp4
           if-no-files-found: error
           retention-days: 14
