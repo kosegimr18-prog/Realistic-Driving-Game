@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>خمّن اللهجة والمثل — سكلمى</title>
+  <meta name="description" content="اختبر معرفتك بالكلمات العراقية والخليجية والمصرية والشامية! تحدي يومي جديد من 5 أسئلة + وضع لعب حر ومشاركة النتيجة على واتساب.">
+  <meta name="theme-color" content="#fbf6ec">
+  <link rel="stylesheet" href="../../assets/css/main.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="back-link" href="../../" id="backHomeDialect">→ الرئيسية</a>
+      <div class="header-actions">
+        <div class="stat-chip points"><span aria-hidden="true">⭐</span><span data-bind="points">0</span></div>
+        <button class="icon-btn" type="button" data-action="toggle-mute" aria-label="كتم الصوت">🔊</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="game-shell">
+      <div class="game-panel">
+        <div class="game-head">
+          <h1>خمّن اللهجة والمثل</h1>
+          <p>تعرف معنى الكلمة الشعبية؟ اختبر نفسك وتحدّى أصحابك بتحدي اليوم!</p>
+        </div>
+
+        <div class="mode-tabs" role="tablist">
+          <button class="mode-tab active" id="tabDaily" type="button" role="tab" aria-selected="true">📅 تحدي اليوم</button>
+          <button class="mode-tab" id="tabFree" type="button" role="tab" aria-selected="false">🔁 لعب حر</button>
+        </div>
+
+        <div id="dialectApp" aria-live="polite"></div>
+      </div>
+    </div>
+  </main>
+
+  <script src="../../assets/js/store.js"></script>
+  <script src="../../assets/js/audio.js"></script>
+  <script src="../../assets/js/share.js"></script>
+  <script src="./dialect.js"></script>
+</body>
+</html>

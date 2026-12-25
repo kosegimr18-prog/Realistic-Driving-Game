@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>دليفري بالزحمة — سكلمى</title>
+  <meta name="description" content="العب دليفري بالزحمة مجاناً على الجوال: تفادى السيارات والحفر، اجمع الطلبات الذهبية وكاسات الشاي السحرية، وحقق أعلى سكور في سكلمى!">
+  <meta name="theme-color" content="#fbf6ec">
+  <link rel="stylesheet" href="../../assets/css/main.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="back-link" href="../../" id="backHomeDelivery">→ الرئيسية</a>
+      <div class="header-actions">
+        <div class="stat-chip points"><span aria-hidden="true">⭐</span><span data-bind="points">0</span></div>
+        <button class="icon-btn" type="button" data-action="toggle-mute" aria-label="كتم الصوت">🔊</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="game-shell">
+      <div class="game-panel">
+        <div class="game-head">
+          <h1>دليفري بالزحمة</h1>
+          <p>تفادى السيارات والحفر، التقط الطلبات الذهبية، وخذ إستكان الچاي للتوربو!</p>
+        </div>
+
+        <div class="delivery-hud">
+          <div class="hud-item"><strong id="hudScore">0</strong><span>السكور</span></div>
+          <div class="hud-item"><strong id="hudOrders">0</strong><span>طلبات</span></div>
+          <div class="hud-item"><strong id="hudLives">❤️❤️❤️</strong><span>المحاولات</span></div>
+          <div class="hud-item"><strong id="hudBest" data-bind="deliveryHighScore">0</strong><span>الأعلى</span></div>
+        </div>
+
+        <div class="canvas-stage" id="canvasStage">
+          <canvas id="deliveryCanvas" width="360" height="480"></canvas>
+          <div class="canvas-overlay" id="deliveryOverlay">
+            <h2 id="overlayTitle">جاهز للتوصيل؟</h2>
+            <p id="overlayDesc">استخدم الأزرار بالأسفل أو اسحب يمين ويسار على الشاشة لتفادي الزحمة.</p>
+            <div class="share-actions" id="overlayActions">
+              <button class="btn btn-primary" id="btnStartDelivery" type="button">انطلق! 🛵</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="touch-controls" aria-label="أزرار التحكم باللمس">
+          <button class="touch-btn" id="btnMoveRight" type="button" aria-label="التحرك لليمين">→ يمين</button>
+          <button class="touch-btn" id="btnMoveLeft" type="button" aria-label="التحرك لليسار">يسار ←</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="../../assets/js/store.js"></script>
+  <script src="../../assets/js/audio.js"></script>
+  <script src="../../assets/js/share.js"></script>
+  <script src="./delivery.js"></script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://kosegimr18-prog.github.io/Realistic-Driving-Game/sitemap.xml
