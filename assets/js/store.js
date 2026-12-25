@@ -34,11 +34,12 @@
     muted: false,
     salaryBestDays: 0,
     salaryBestMoney: 0,
-    deliveryHighScore: 0,
-    deliveryBestOrders: 0,
+    salarySeenIds: [],
+    salaryRuns: 0,
     dialectWins: 0,
     dialectDailyDone: null,
-    dialectDailyResult: null
+    dialectDailyResult: null,
+    dialectSeenWords: []
   };
 
   function load() {
@@ -119,9 +120,6 @@
     });
     document.querySelectorAll('[data-bind="rankEmoji"]').forEach(el => {
       el.textContent = getRank(s.points).emoji;
-    });
-    document.querySelectorAll('[data-bind="deliveryHighScore"]').forEach(el => {
-      el.textContent = s.deliveryHighScore.toLocaleString('en-US');
     });
     document.querySelectorAll('[data-bind="salaryBestDays"]').forEach(el => {
       el.textContent = `${s.salaryBestDays} يوم`;

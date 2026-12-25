@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>سكلمى — ألعاب عربية خفيفة ومضحكة على المتصفح</title>
-  <meta name="description" content="منصة سكلمى للألعاب العربية والعراقية الخفيفة بدون تحميل: عيش شهر براتب 500 ألف، دليفري بالزحمة، وتحدي خمّن اللهجة اليومي. العب مجاناً من جوالك وشارك نتيجتك!">
+  <meta name="description" content="منصة سكلمى للألعاب العربية والعراقية الخفيفة بدون تحميل: محاكي الشهر براتب 500 ألف مع أكثر من 50 موقف متجدد، وتحدي خمّن اللهجة والمثل بأكثر من 100 كلمة بدون تكرار. العب مجاناً من جوالك!">
   <meta name="theme-color" content="#fbf6ec">
   <meta property="og:title" content="سكلمى — ألعاب عربية عالسريع">
-  <meta property="og:description" content="محاكي الراتب، دليفري بالزحمة، وتحدي اللهجات اليومي — كلّها بمكان واحد ومجاناً بدون تحميل!">
+  <meta property="og:description" content="محاكي الراتب المتجدد وتحدي اللهجات اليومي بأكثر من 100 كلمة بدون تكرار — مجاناً بدون تحميل!">
   <meta property="og:type" content="website">
-  <meta property="og:image" content="./assets/img/game-delivery.jpg">
+  <meta property="og:image" content="./assets/img/game-salary.jpg">
   <link rel="stylesheet" href="./assets/css/main.css">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 </head>
@@ -38,10 +38,10 @@
     <section class="hero">
       <span class="hero-eyebrow">بدون تحميل · مجانية · مصمّمة للجوال</span>
       <h1>ألعاب عربية بلمسة واقعية ومضحكة تخلّيك تضحك وتنافس أصحابك</h1>
-      <p>افتح الرابط، اختار لعبتك خلال ثانية، اجمع نقاطك وألقابك، وشارك نتيجتك على واتساب وتيك توك.</p>
+      <p>كل جولة تجيبلك مواقف وكلمات جديدة بدون تكرار — اجمع نقاطك وألقابك وشارك نتيجتك على واتساب وتيك توك.</p>
       <div class="hero-cta-row">
         <a href="./games/salary/" class="btn btn-primary" id="heroPlaySalary">العب محاكي الراتب</a>
-        <a href="#games" class="btn btn-secondary" id="heroBrowseGames">استعرض كل الألعاب</a>
+        <a href="./games/dialect/" class="btn btn-teal" id="heroPlayDialect">تحدي اللهجات</a>
       </div>
     </section>
 
@@ -71,56 +71,40 @@
       <div class="section-head">
         <div>
           <h2>ألعاب سكلمى</h2>
-          <p>ثلاث تجارب مختلفة — كلها تحفظ نتيجتك وأعلى رقم على جوالك تلقائياً.</p>
+          <p>محتوى متجدد يحفظ تقدّمك وما يكرر لك نفس المواقف والكلمات بكل جولة.</p>
         </div>
       </div>
 
-      <div class="games-grid">
+      <div class="games-grid games-grid-2">
         <article class="game-card">
           <a href="./games/salary/" class="game-cover">
             <img src="./assets/img/game-salary.jpg" alt="محاكي الشهر براتب 500 ألف">
-            <span class="game-tag">الأكثر مشاركة</span>
+            <span class="game-tag">+50 موقف وعواقب مترابطة</span>
           </a>
           <div class="game-body">
             <h3 class="game-title">محاكي الشهر براتب 500 ألف</h3>
-            <p class="game-desc">حاول تصمد 30 يوم قدام الإيجار والمولدة والعزايم والمفاجآت غير المتوقعة! كل قرار يغيّر فلوسك ومزاجك وعلاقاتك.</p>
+            <p class="game-desc">كل شهر تبدأه بظروف مختلفة (عز الصيف، رمضان، راتب متأخر…) وأكثر من 50 أزمة ومفاجأة ما تتكرر! بعض قراراتك يرجع لك أثرها بعد أيام.</p>
             <div class="game-meta">
-              <span>⏱ 3 دقائق</span>
+              <span>🔁 جولات متجددة</span>
               <span>أفضل صمود: <strong data-bind="salaryBestDays">0 يوم</strong></span>
             </div>
-            <a href="./games/salary/" class="btn btn-primary btn-block" id="cardPlaySalary">ابدأ التحدي</a>
-          </div>
-        </article>
-
-        <article class="game-card">
-          <a href="./games/delivery/" class="game-cover">
-            <img src="./assets/img/game-delivery.jpg" alt="لعبة دليفري بالزحمة">
-            <span class="game-tag">أكشن ولمس</span>
-          </a>
-          <div class="game-body">
-            <h3 class="game-title">دليفري بالزحمة</h3>
-            <p class="game-desc">سُق دراجة التوصيل وسط السيارات والحفر، التقط الطلبات الذهبية وكاسة الشاي السحرية للسرعة، وحقق أعلى سكور قبل ما ينفذ وقتك!</p>
-            <div class="game-meta">
-              <span>📱 تحكم باللمس</span>
-              <span>أعلى سكور: <strong data-bind="deliveryHighScore">0</strong></span>
-            </div>
-            <a href="./games/delivery/" class="btn btn-teal btn-block" id="cardPlayDelivery">سُق الآن</a>
+            <a href="./games/salary/" class="btn btn-primary btn-block" id="cardPlaySalary">ابدأ شهراً جديداً</a>
           </div>
         </article>
 
         <article class="game-card">
           <a href="./games/dialect/" class="game-cover">
             <img src="./assets/img/game-dialect.jpg" alt="تحدي خمّن اللهجة والمثل">
-            <span class="game-tag">تحدي يومي</span>
+            <span class="game-tag">+100 كلمة بدون تكرار</span>
           </a>
           <div class="game-body">
             <h3 class="game-title">خمّن اللهجة والمثل</h3>
-            <p class="game-desc">تعرف الكلمات العراقية والخليجية والمصرية والشامية؟ تحدي يومي من 5 أسئلة يتجدد كل يوم + وضع لعب حر بلا توقف.</p>
+            <p class="game-desc">أكثر من 100 كلمة ومثل من العراق والخليج ومصر والشام! وضع حر ما يكرر أي كلمة حتى تختمهم كلهم، مع فلتر حسب اللهجة + تحدي يومي.</p>
             <div class="game-meta">
               <span>🌍 4 لهجات</span>
               <span>إجابات صحيحة: <strong data-bind="dialectWins">0</strong></span>
             </div>
-            <a href="./games/dialect/" class="btn btn-primary btn-block" id="cardPlayDialect">جرّب ذكاءك</a>
+            <a href="./games/dialect/" class="btn btn-teal btn-block" id="cardPlayDialect">جرّب ذكاءك</a>
           </div>
         </article>
       </div>
@@ -141,9 +125,9 @@
         <p>بدون تنزيل تطبيقات وبدون مساحة تخزين — تشتغل بسرعة حتى على إنترنت الهاتف العادي.</p>
       </div>
       <div class="info-box">
-        <span class="info-box-icon" aria-hidden="true">🏆</span>
-        <h3>نقاط وألقاب موحّدة</h3>
-        <p>كل لعبة ترفع رصيدك وتفتح لك ألقاب جديدة من «مبتدئ القهوة» حتى «زعيم سكلمى».</p>
+        <span class="info-box-icon" aria-hidden="true">🎲</span>
+        <h3>كل جولة تجربة جديدة</h3>
+        <p>نظامنا يتذكر المواقف والكلمات اللي لعبتها حتى يطلعلك دايماً شيء جديد وممتع.</p>
       </div>
       <div class="info-box">
         <span class="info-box-icon" aria-hidden="true">🔒</span>
@@ -164,12 +148,12 @@
           <p>نعم، كل ألعاب سكلمى مجانية 100% وتشتغل مباشرة من متصفح الجوال (Safari أو Chrome) وكذلك على الكمبيوتر.</p>
         </details>
         <details class="faq-item">
-          <summary>كيف تنحفظ نقاطي بدون تسجيل دخول؟</summary>
-          <p>نحفظ نقاطك وأعلى سكور وسلسلة الأيام تلقائياً في ذاكرة متصفح جهازك (LocalStorage)، فما تحتاج بريد إلكتروني أو كلمة مرور.</p>
+          <summary>كيف ما تتكرر الأزمات والكلمات؟</summary>
+          <p>كل ما تلعب جولة، نحفظ رقم المواقف والكلمات اللي شفتها بذاكرة متصفحك، فالجولة التالية تجيبلك أشياء جديدة ما مرت عليك قبل.</p>
         </details>
         <details class="faq-item">
           <summary>هل راح تنضاف ألعاب جديدة؟</summary>
-          <p>أكيد! صممنا سكلمى بشكل منظم حتى نضيف ألعاب وتحديات عربية وعراقية جديدة باستمرار حسب تفاعل اللاعبين.</p>
+          <p>أكيد! صممنا سكلمى حتى نضيف ألعاب وتحديات عربية وعراقية أحلى باستمرار حسب تفاعل اللاعبين وملاحظاتهم.</p>
         </details>
       </div>
     </section>
