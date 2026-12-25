@@ -176,7 +176,7 @@
   const app = document.getElementById('salaryApp');
 
   function fmtMoney(n) {
-    return `${Math.round(n).toLocaleString('ar-IQ')} د.ع`;
+    return `${Math.round(n).toLocaleString('en-US')} د.ع`;
   }
 
   function clamp(v, min, max) {

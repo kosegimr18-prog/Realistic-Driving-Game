@@ -91,8 +91,8 @@
   }
 
   function syncHud() {
-    hudScore.textContent = Math.floor(game.score).toLocaleString('ar-IQ');
-    hudOrders.textContent = game.orders.toLocaleString('ar-IQ');
+    hudScore.textContent = Math.floor(game.score).toLocaleString('en-US');
+    hudOrders.textContent = game.orders.toLocaleString('en-US');
     hudLives.textContent = game.lives > 0 ? '❤️'.repeat(game.lives) : '💔';
   }
 
@@ -301,7 +301,7 @@
     }
 
     overlayTitle.textContent = isNewBest ? 'رقم قياسي جديد! 🏆' : 'انتهت الجولة!';
-    overlayDesc.textContent = `سكورك: ${finalScore.toLocaleString('ar-IQ')} · وصّلت ${game.orders} طلب · كسبت +${earned} نقطة سكلمى.`;
+    overlayDesc.textContent = `سكورك: ${finalScore.toLocaleString('en-US')} · وصّلت ${game.orders} طلب · كسبت +${earned} نقطة سكلمى.`;
     overlayActions.innerHTML = `
       <button class="btn btn-primary" id="btnReplayDelivery" type="button">جولة جديدة 🛵</button>
       <button class="btn btn-whatsapp" id="btnWaDelivery" type="button">شارك سكورك</button>

@@ -952,7 +952,7 @@ button, input, textarea {
 .canvas-stage {
   position: relative;
   width: 100%;
-  max-width: 440px;
+  max-width: 360px;
   margin: 0 auto;
   border-radius: var(--radius-md);
   overflow: hidden;
@@ -1004,7 +1004,7 @@ button, input, textarea {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
-  max-width: 440px;
+  max-width: 360px;
   margin: 12px auto 0;
 }
 

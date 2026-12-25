@@ -106,13 +106,13 @@
   function syncHeader(state) {
     const s = state || load();
     document.querySelectorAll('[data-bind="points"]').forEach(el => {
-      el.textContent = s.points.toLocaleString('ar-IQ');
+      el.textContent = s.points.toLocaleString('en-US');
     });
     document.querySelectorAll('[data-bind="streak"]').forEach(el => {
-      el.textContent = s.streak.toLocaleString('ar-IQ');
+      el.textContent = s.streak.toLocaleString('en-US');
     });
     document.querySelectorAll('[data-bind="gamesPlayed"]').forEach(el => {
-      el.textContent = s.gamesPlayed.toLocaleString('ar-IQ');
+      el.textContent = s.gamesPlayed.toLocaleString('en-US');
     });
     document.querySelectorAll('[data-bind="rankTitle"]').forEach(el => {
       el.textContent = getRank(s.points).title;
@@ -121,13 +121,13 @@
       el.textContent = getRank(s.points).emoji;
     });
     document.querySelectorAll('[data-bind="deliveryHighScore"]').forEach(el => {
-      el.textContent = s.deliveryHighScore.toLocaleString('ar-IQ');
+      el.textContent = s.deliveryHighScore.toLocaleString('en-US');
     });
     document.querySelectorAll('[data-bind="salaryBestDays"]').forEach(el => {
       el.textContent = `${s.salaryBestDays} يوم`;
     });
     document.querySelectorAll('[data-bind="dialectWins"]').forEach(el => {
-      el.textContent = s.dialectWins.toLocaleString('ar-IQ');
+      el.textContent = s.dialectWins.toLocaleString('en-US');
     });
     document.querySelectorAll('[data-action="toggle-mute"]').forEach(btn => {
       btn.textContent = s.muted ? '🔇' : '🔊';
